@@ -64,6 +64,10 @@ export default function TelemetryOverlay({
   onToggleLowData,
   onRecenter,
   onOpenDocs,
+  onOpenResourceDrawer,
+  activeMonitoringTheme,
+  resourceData,
+  isResourceActive,
 }) {
   const { currentTheme } = useTheme();
   const { now, vals, feed } = useLiveTelemetry(telemetry);
@@ -284,6 +288,24 @@ export default function TelemetryOverlay({
                 )}
               </div>
 
+              {/* Data Feeds & Monitoring Themes Config Drawer Launcher */}
+              {onOpenResourceDrawer && (
+                <button
+                  onClick={onOpenResourceDrawer}
+                  className="mt-2 flex w-full items-center justify-between rounded border border-neon/50 bg-neon/15 px-2.5 py-1.5 font-mono text-[10px] text-white hover:bg-neon/25 transition-all shadow-[0_0_10px_rgba(0,255,136,0.15)]"
+                  title="Open Monitoring Feeds & Thematic Controls Drawer"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>{activeMonitoringTheme?.icon || '🎛️'}</span>
+                    <span className="font-bold text-neon tracking-wider">FEEDS & THEMES:</span>
+                    <span className="text-white/80">{activeMonitoringTheme?.shortName || 'COMPOSITE'}</span>
+                  </div>
+                  <span className="rounded bg-neon/20 px-1 py-0.5 text-[8.5px] font-bold text-neon">
+                    CONFIG
+                  </span>
+                </button>
+              )}
+
               {/* Recenter Button */}
               {onRecenter && (
                 <button
@@ -401,6 +423,132 @@ export default function TelemetryOverlay({
                   );
                 })}
               </div>
+            </HudCard>
+
+            {/* Thematic Intelligence & Active Feeds Card */}
+            <HudCard
+              title={activeMonitoringTheme?.name?.toUpperCase() || 'MONITORING THEME'}
+              className="pointer-events-auto animate-fade-up [animation-delay:120ms]"
+              right={
+                <span className="flex items-center gap-1 font-mono text-[9px] text-neon uppercase tracking-wider">
+                  <span>{activeMonitoringTheme?.icon || '🛰️'}</span>
+                  <span>{activeMonitoringTheme?.shortName || 'COMPOSITE'}</span>
+                </span>
+              }
+            >
+              {activeMonitoringTheme?.id === 'theme-space' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="ISS ALT">{resourceData?.space_iss?.altitude ? `${Math.round(resourceData.space_iss.altitude)} km` : '418 km'}</Row>
+                  <Row label="ISS VEL">{resourceData?.space_iss?.velocity ? `${Math.round(resourceData.space_iss.velocity).toLocaleString()} km/h` : '27,580 km/h'}</Row>
+                  <Row label="ISS POS">{resourceData?.space_iss?.latitude ? `${resourceData.space_iss.latitude.toFixed(1)}°, ${resourceData.space_iss.longitude.toFixed(1)}°` : '0°, 0°'}</Row>
+                </div>
+              )}
+
+              {activeMonitoringTheme?.id === 'theme-aviation' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="VECTORS">{resourceData?.aviation_flights?.count || resourceData?.aviation_flights?.states?.length || 6} airborne</Row>
+                  <Row label="CORRIDORS">TRANSATLANTIC / PACIFIC</Row>
+                  <Row label="AVG CRUISE">FL380 • 500 kts</Row>
+                </div>
+              )}
+
+              {activeMonitoringTheme?.id === 'theme-seismic' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="SEISMIC FEED">USGS & EMSC REAL-TIME</Row>
+                  <Row label="ACTIVE TREMORS">{resourceData?.seismic_usgs?.features?.length || 4} in catalog</Row>
+                  <Row label="MAX MAG">M {resourceData?.seismic_usgs?.features?.[0]?.properties?.mag?.toFixed(1) || '6.1'}</Row>
+                </div>
+              )}
+
+              {(activeMonitoringTheme?.id === 'theme-hazards' || currentTheme?.id === 'dr-doom') && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="ATMOSPHERE GRID">LATVERIAN RADAR</Row>
+                  <Row label="CYCLONE ALERTS">
+                    <span className="text-cyan-400 font-bold flex items-center gap-1">
+                      <span>🌀</span>
+                      <span>CAT 4 (130 kts)</span>
+                    </span>
+                  </Row>
+                  <Row label="NASA HAZARDS">{resourceData?.hazards_eonet?.features?.length || 3} active events</Row>
+                  <Row label="PLANETARY KP">Kp 2.3 (NOMINAL)</Row>
+                  <Row label="SURFACE PRESSURE">{resourceData?.weather_openmeteo?.current?.surface_pressure ? `${resourceData.weather_openmeteo.current.surface_pressure} hPa` : '1013 hPa'}</Row>
+                </div>
+              )}
+
+              {(activeMonitoringTheme?.id === 'theme-finance' || currentTheme?.id === 'money-heist') && (
+                <div className="space-y-1.5 font-mono text-[10px]">
+                  <div className="border-b border-white/10 pb-1">
+                    <div className="text-[9px] text-amber-400 font-bold uppercase tracking-wider mb-1">
+                      🪙 CRYPTO & COMMODITY TICKERS
+                    </div>
+                    {resourceData?.finance_crypto?.assets ? (
+                      <div className="grid grid-cols-2 gap-1 text-[9px]">
+                        {resourceData.finance_crypto.assets.slice(0, 4).map((a) => (
+                          <div key={a.symbol} className="rounded bg-black/40 border border-white/10 p-1 flex justify-between">
+                            <span className="font-bold text-white">{a.symbol}</span>
+                            <span className={a.change24h >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}>
+                              ${typeof a.priceUsd === 'number' ? a.priceUsd.toLocaleString() : a.priceUsd}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <Row label="BTC/USD">$91,450 (+3.4%)</Row>
+                    )}
+                  </div>
+
+                  <div className="pt-1">
+                    <div className="text-[9px] text-red-400 font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
+                      <span>🏦 TOP PRIVATE BANKING (AUM)</span>
+                      <span className="text-[8px] text-white/50">$34.2T</span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {resourceData?.finance_banking?.rankings ? (
+                        resourceData.finance_banking.rankings.slice(0, 4).map((b) => (
+                          <div key={b.rank} className="flex items-center justify-between text-[8.5px] border-b border-white/5 py-0.5">
+                            <span className="text-white/80 truncate max-w-[130px]">
+                              <span className="text-amber-400 font-bold">#{b.rank}</span> {b.name.split(' ')[0]}
+                            </span>
+                            <span className="text-amber-300 font-mono">${b.aumBillion}B</span>
+                          </div>
+                        ))
+                      ) : (
+                        <Row label="TOP BANK">JPMorgan Private ($3.8T)</Row>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-1 border-t border-white/10 text-[8.5px] text-white/60 flex justify-between">
+                    <span>VAULT FLOWS:</span>
+                    <span className="text-emerald-400 font-semibold">+42T GOLD BULLION INFLOW</span>
+                  </div>
+                </div>
+              )}
+
+              {activeMonitoringTheme?.id === 'theme-spaceweather' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="PLANETARY KP">Kp 2.3 (QUIET)</Row>
+                  <Row label="SOLAR WIND">425 km/s</Row>
+                  <Row label="FLARE PROB">C: 75% | M: 15% | X: 1%</Row>
+                </div>
+              )}
+
+              {activeMonitoringTheme?.id === 'theme-signals' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="OSINT FEEDS">AEROSPACE & SIGNALS</Row>
+                  <Row label="DISPATCHES">{resourceData?.signals_osint?.count || 500} tracked</Row>
+                  <Row label="LINK QUALITY">100% NOMINAL</Row>
+                </div>
+              )}
+
+              {(!activeMonitoringTheme || activeMonitoringTheme.id === 'all-source-composite' || activeMonitoringTheme.id === 'theme-maritime' || activeMonitoringTheme.id === 'theme-earthobs') && currentTheme?.id !== 'money-heist' && currentTheme?.id !== 'dr-doom' && (
+                <div className="space-y-1 font-mono text-[10px]">
+                  <Row label="ACTIVE DOMAINS">9 GLOBAL LAYERS</Row>
+                  <Row label="ISS TRACKING">{isResourceActive?.('space_iss') ? 'ONLINE (420km)' : 'MUTED'}</Row>
+                  <Row label="FLIGHT RADAR">{isResourceActive?.('aviation_flights') ? 'ACTIVE CORRIDORS' : 'MUTED'}</Row>
+                  <Row label="SEISMIC HAZARDS">{isResourceActive?.('seismic_usgs') ? 'USGS LIVE GEOJSON' : 'MUTED'}</Row>
+                </div>
+              )}
             </HudCard>
 
             {/* key metrics */}

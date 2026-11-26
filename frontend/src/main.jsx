@@ -14,12 +14,15 @@ import '@fontsource/jetbrains-mono/500.css';
 import './index.css';
 import './themes/theme.css';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { MonitoringThemeProvider } from './monitoring/MonitoringThemeContext.jsx';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider>
-      <App />
+      <MonitoringThemeProvider>
+        <App />
+      </MonitoringThemeProvider>
     </ThemeProvider>
   </StrictMode>,
 );

@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { MAJOR_SEA_ROUTES, MAJOR_LANDPOINTS, getLiveVesselPositions } from '../../lib/maritimeData.js';
+import { isSurfacePointVisible } from '../../lib/occlusion.js';
 
 const ROUTE_COLOR = '#0ea5e9';
 const CHOKE_COLOR = '#f59e0b';
@@ -38,6 +39,118 @@ function buildRouteGeometry(waypoints, r = 1.002, stepDeg = 2.0) {
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(points), 3));
   return geom;
+}
+
+/**
+ * Port / Chokepoint Marker with Horizon Occlusion Culling
+ */
+function LandpointMarker({ lp, isHovered, onHover, onSelect }) {
+  const groupRef = useRef();
+  const visibleRef = useRef(true);
+  const pos = useMemo(() => latLngToVec3(lp.lat, lp.lng, 1.0035), [lp.lat, lp.lng]);
+  const quat = useMemo(() => surfaceQuaternion(lp.lat, lp.lng), [lp.lat, lp.lng]);
+
+  useFrame(({ camera }) => {
+    const isVisible = isSurfacePointVisible(pos, camera.position);
+    if (visibleRef.current !== isVisible) {
+      visibleRef.current = isVisible;
+      if (groupRef.current) groupRef.current.visible = isVisible;
+    }
+  });
+
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    onSelect?.(lp);
+  };
+
+  return (
+    <group
+      ref={groupRef}
+      position={pos}
+      quaternion={quat}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover?.(lp);
+      }}
+      onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
+      onPointerDown={handleSelect}
+    >
+      <mesh visible={false}>
+        <sphereGeometry args={[0.045, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh>
+        <circleGeometry args={[0.0075, 16]} />
+        <meshBasicMaterial color={CHOKE_COLOR} transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+      <mesh scale={isHovered ? 1.6 : 1.2}>
+        <ringGeometry args={[0.009, 0.013, 16]} />
+        <meshBasicMaterial color={CHOKE_COLOR} transparent opacity={isHovered ? 0.75 : 0.35} depthWrite={false} />
+      </mesh>
+      {isHovered && visibleRef.current && (
+        <Html center distanceFactor={2.6} position={[0, 0.025, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
+          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-amber-500/40 bg-black/80 px-1.5 py-0.5 font-mono text-[8px] text-amber-300 shadow-md backdrop-blur-sm">
+            <span className="font-bold">{lp.name}</span> • <span className="text-white/60">{lp.dailyVessels} v/d</span>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/**
+ * Live Vessel Marker with Horizon Occlusion Culling
+ */
+function VesselMarker({ vsl, isHovered, onHover, onSelect }) {
+  const groupRef = useRef();
+  const visibleRef = useRef(true);
+  const pos = useMemo(() => latLngToVec3(vsl.lat, vsl.lng, 1.0042), [vsl.lat, vsl.lng]);
+  const quat = useMemo(() => surfaceQuaternion(vsl.lat, vsl.lng), [vsl.lat, vsl.lng]);
+
+  useFrame(({ camera }) => {
+    const isVisible = isSurfacePointVisible(pos, camera.position);
+    if (visibleRef.current !== isVisible) {
+      visibleRef.current = isVisible;
+      if (groupRef.current) groupRef.current.visible = isVisible;
+    }
+  });
+
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    onSelect?.(vsl);
+  };
+
+  return (
+    <group
+      ref={groupRef}
+      position={pos}
+      quaternion={quat}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover?.(vsl);
+      }}
+      onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
+      onPointerDown={handleSelect}
+    >
+      <mesh visible={false}>
+        <sphereGeometry args={[0.045, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh rotation={[0, 0, THREE.MathUtils.degToRad(-vsl.heading)]}>
+        <coneGeometry args={[0.006, 0.014, 3]} />
+        <meshBasicMaterial color={SHIP_COLOR} transparent opacity={isHovered ? 1.0 : 0.85} depthWrite={false} />
+      </mesh>
+      {isHovered && visibleRef.current && (
+        <Html center distanceFactor={2.6} position={[0, 0.025, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
+          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-cyan-500/40 bg-black/80 px-1.5 py-0.5 font-mono text-[8px] text-cyan-300 shadow-md backdrop-blur-sm">
+            <span className="font-bold">{vsl.name}</span> • <span className="text-white/70">{vsl.speedKts} kts</span>
+          </div>
+        </Html>
+      )}
+    </group>
+  );
 }
 
 export default function MaritimeLayer({
@@ -91,134 +204,29 @@ export default function MaritimeLayer({
           </lineSegments>
         ))}
 
-      {/* 2. Major Landpoints / Chokepoints */}
+      {/* 2. Strategic Chokepoints & Major Landpoints */}
       {showPorts &&
-        MAJOR_LANDPOINTS.map((lp) => {
-          const pos = latLngToVec3(lp.lat, lp.lng, 1.0035);
-          const quat = surfaceQuaternion(lp.lat, lp.lng);
-          const isHovered = hoveredLandpoint?.id === lp.id;
+        MAJOR_LANDPOINTS.map((lp) => (
+          <LandpointMarker
+            key={lp.id}
+            lp={lp}
+            isHovered={hoveredLandpoint?.id === lp.id}
+            onHover={setHoveredLandpoint}
+            onSelect={onSelectLandpoint}
+          />
+        ))}
 
-          const handleSelect = (e) => {
-            e.stopPropagation();
-            onSelectLandpoint?.(lp);
-          };
-
-          return (
-            <group
-              key={lp.id}
-              position={pos}
-              quaternion={quat}
-              onPointerOver={(e) => {
-                e.stopPropagation();
-                setHoveredLandpoint(lp);
-              }}
-              onPointerOut={() => setHoveredLandpoint(null)}
-              onClick={handleSelect}
-              onPointerDown={handleSelect}
-            >
-              {/* Invisible large touch target (45px radius) for mobile/touch screens */}
-              <mesh visible={false}>
-                <sphereGeometry args={[0.045, 8, 8]} />
-                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-              </mesh>
-
-              {/* Base beacon dot - sleek and compact */}
-              <mesh>
-                <circleGeometry args={[0.0075, 16]} />
-                <meshBasicMaterial
-                  color={CHOKE_COLOR}
-                  transparent
-                  opacity={0.9}
-                  depthWrite={false}
-                />
-              </mesh>
-
-              {/* Subtle outer ping ring */}
-              <mesh scale={isHovered ? 1.6 : 1.2}>
-                <ringGeometry args={[0.009, 0.013, 16]} />
-                <meshBasicMaterial
-                  color={CHOKE_COLOR}
-                  transparent
-                  opacity={isHovered ? 0.75 : 0.35}
-                  depthWrite={false}
-                />
-              </mesh>
-
-              {/* Compact Minimal Micro-Badge Tooltip */}
-              {isHovered && (
-                <Html
-                  center
-                  distanceFactor={2.6}
-                  position={[0, 0.025, 0]}
-                  style={{ pointerEvents: 'none', userSelect: 'none' }}
-                >
-                  <div className="pointer-events-none select-none whitespace-nowrap rounded border border-amber-500/40 bg-black/80 px-1.5 py-0.5 font-mono text-[8px] text-amber-300 shadow-md backdrop-blur-sm">
-                    <span className="font-bold">{lp.name}</span> • <span className="text-white/60">{lp.dailyVessels} v/d</span>
-                  </div>
-                </Html>
-              )}
-            </group>
-          );
-        })}
-
-      {/* 3. Live Ship Vessels (Touch-friendly & compact size) */}
+      {/* 3. Live Ship Vessels */}
       {showShips &&
-        fleet.map((vsl) => {
-          const pos = latLngToVec3(vsl.lat, vsl.lng, 1.0042);
-          const quat = surfaceQuaternion(vsl.lat, vsl.lng);
-          const isHovered = hoveredVessel?.id === vsl.id;
-
-          const handleSelect = (e) => {
-            e.stopPropagation();
-            onSelectVessel?.(vsl);
-          };
-
-          return (
-            <group
-              key={vsl.id}
-              position={pos}
-              quaternion={quat}
-              onPointerOver={(e) => {
-                e.stopPropagation();
-                setHoveredVessel(vsl);
-              }}
-              onPointerOut={() => setHoveredVessel(null)}
-              onClick={handleSelect}
-              onPointerDown={handleSelect}
-            >
-              {/* Invisible large touch target (45px radius) for mobile/touch screens */}
-              <mesh visible={false}>
-                <sphereGeometry args={[0.045, 8, 8]} />
-                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-              </mesh>
-
-              {/* Reduced Vessel Blip Size (Crisp & High Precision) */}
-              <mesh rotation={[0, 0, THREE.MathUtils.degToRad(-vsl.heading)]}>
-                <coneGeometry args={[0.006, 0.014, 3]} />
-                <meshBasicMaterial
-                  color={SHIP_COLOR}
-                  transparent
-                  opacity={isHovered ? 1.0 : 0.85}
-                  depthWrite={false}
-                />
-              </mesh>
-
-              {/* Compact Minimal Vessel Micro-Badge Tooltip */}
-              {isHovered && (
-                <Html
-                  center
-                  distanceFactor={2.6}
-                  position={[0, 0.025, 0]}
-                  style={{ pointerEvents: 'none', userSelect: 'none' }}
-                >
-                  <div className="pointer-events-none select-none whitespace-nowrap rounded border border-cyan-500/40 bg-black/80 px-1.5 py-0.5 font-mono text-[8px] text-cyan-300 shadow-md backdrop-blur-sm">
-                    <span className="font-bold">{vsl.name}</span> • <span className="text-white/70">{vsl.speedKts} kts</span>
-                  </div>
-                </Html>
-              )}
-            </group>
-          );
-        })}
+        fleet.map((vsl) => (
+          <VesselMarker
+            key={vsl.id}
+            vsl={vsl}
+            isHovered={hoveredVessel?.id === vsl.id}
+            onHover={setHoveredVessel}
+            onSelect={onSelectVessel}
+          />
+        ))}
     </group>
   );
 }

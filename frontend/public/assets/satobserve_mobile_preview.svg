@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 840" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradients -->
+    <linearGradient id="phoneBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18222d"/>
+      <stop offset="50%" stop-color="#0b1118"/>
+      <stop offset="100%" stop-color="#05080c"/>
+    </linearGradient>
+
+    <linearGradient id="phoneEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.4"/>
+      <stop offset="40%" stop-color="#10b981" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0.2"/>
+    </linearGradient>
+
+    <radialGradient id="screenGlow" cx="50%" cy="25%" r="65%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.12"/>
+      <stop offset="60%" stop-color="#0b0f14" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Clip Paths -->
+    <clipPath id="screenClip">
+      <rect x="22" y="22" width="376" height="796" rx="36" ry="36"/>
+    </clipPath>
+
+    <clipPath id="satelliteDisplayClip">
+      <rect x="38" y="196" width="344" height="258" rx="14" ry="14"/>
+    </clipPath>
+
+    <!-- Filter for Shadow -->
+    <filter id="shadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="24" stdDeviation="22" flood-color="#000000" flood-opacity="0.8"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#10b981" flood-opacity="0.2"/>
+    </filter>
+  </defs>
+
+  <style>
+    .mono { font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace; }
+    .sans { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
+    .emerald { fill: #10b981; }
+    .dim { fill: #8fa1b5; }
+    .bright { fill: #e8eef5; }
+  </style>
+
+  <!-- Outer Phone Body / Bezel -->
+  <rect x="10" y="10" width="400" height="820" rx="44" ry="44" fill="url(#phoneBody)" stroke="url(#phoneEdge)" stroke-width="3" filter="url(#shadow)"/>
+
+  <!-- Screen Container -->
+  <g clip-path="url(#screenClip)">
+    <!-- Screen Canvas (#0B0F14 as defined in lib/services/theme_service.dart) -->
+    <rect x="22" y="22" width="376" height="796" fill="#0b0f14"/>
+    <rect x="22" y="22" width="376" height="796" fill="url(#screenGlow)"/>
+
+    <!-- Dynamic Island / Notch -->
+    <rect x="146" y="32" width="128" height="28" rx="14" ry="14" fill="#000000"/>
+    <circle cx="250" cy="46" r="4.5" fill="#141b24"/>
+    <circle cx="168" cy="46" r="3.5" fill="#10b981" opacity="0.8"/>
+
+    <!-- Status Bar -->
+    <text x="50" y="50" class="mono bright" font-size="12" font-weight="600">09:41</text>
+    <g transform="translate(324, 40)">
+      <path d="M0,8 L4,4 L8,8" fill="none" stroke="#e8eef5" stroke-width="1.8"/>
+      <rect x="16" y="2" width="18" height="10" rx="2.5" fill="none" stroke="#e8eef5" stroke-width="1.5"/>
+      <rect x="18" y="4" width="12" height="6" rx="1" fill="#10b981"/>
+    </g>
+
+    <!-- App Header (lib/config/theme.dart - AppBar & lib/screens/plot_detail_screen.dart) -->
+    <g transform="translate(38, 76)">
+      <!-- Back Arrow -->
+      <circle cx="16" cy="16" r="16" fill="#141b24" stroke="#263241" stroke-width="1"/>
+      <path d="M19,10 L13,16 L19,22" fill="none" stroke="#e8eef5" stroke-width="2" stroke-linecap="round"/>
+
+      <!-- Title & Coordinates from plotKey -->
+      <text x="44" y="14" class="sans bright" font-size="15" font-weight="700">Nusantara Plot</text>
+      <text x="44" y="29" class="mono emerald" font-size="11" font-weight="500">-0.9731° S, 116.7086° E · 500 ac</text>
+
+      <!-- Rename / Info Action -->
+      <circle cx="328" cy="16" r="16" fill="#141b24" stroke="#263241" stroke-width="1"/>
+      <circle cx="328" cy="12" r="1.8" fill="#e8eef5"/>
+      <circle cx="328" cy="16" r="1.8" fill="#e8eef5"/>
+      <circle cx="328" cy="20" r="1.8" fill="#e8eef5"/>
+    </g>
+
+    <!-- Mode Selector Pill: Enhanced 4x (OpenSR) vs Original (lib/screens/plot_detail_screen.dart line 25 & 140) -->
+    <g transform="translate(38, 136)">
+      <rect x="0" y="0" width="344" height="42" rx="12" ry="12" fill="#141b24" stroke="#263241" stroke-width="1"/>
+      <!-- Active Tab: Enhanced 4x -->
+      <rect x="4" y="4" width="168" height="34" rx="9" ry="9" fill="#10b981"/>
+      <text x="88" y="25" class="sans" text-anchor="middle" font-size="12" font-weight="700" fill="#06220f">Enhanced 4x</text>
+      <circle cx="32" cy="21" r="3" fill="#06220f"/>
+      
+      <!-- Inactive Tab: Original -->
+      <text x="256" y="25" class="sans dim" text-anchor="middle" font-size="12" font-weight="600">Original (10m)</text>
+    </g>
+
+    <!-- Main Satellite Image Viewer Frame (lib/widgets/date_slide.dart) -->
+    <g clip-path="url(#satelliteDisplayClip)">
+      <!-- Rendered Satellite Earth Ground Simulation (Nusantara bi-temporal observation) -->
+      <rect x="38" y="196" width="344" height="258" fill="#0a2a22"/>
+      
+      <!-- Forest Canopy Textures -->
+      <path d="M38,196 C110,210 140,260 210,230 C270,210 320,240 382,210 L382,454 L38,454 Z" fill="#133d32"/>
+      <path d="M38,260 C100,280 160,330 240,290 C300,260 350,310 382,280 L382,454 L38,454 Z" fill="#1a4c3f"/>
+
+      <!-- Water Body (Drainage / Estuary Conversion) -->
+      <path d="M38,320 C120,310 180,390 270,350 C330,320 360,370 382,360 L382,454 L38,454 Z" fill="#0f4c5c"/>
+
+      <!-- Land Reclamation / Soil Leveling Infrastructure (OpenSR 2.5m Super-Resolved Roads) -->
+      <path d="M50,454 L170,280 L290,320 L382,270" fill="none" stroke="#d97706" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M170,280 L195,196" fill="none" stroke="#d97706" stroke-width="3" stroke-dasharray="6,4"/>
+      <path d="M120,380 L250,454" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+
+      <!-- Building Clusters / Grids -->
+      <rect x="180" y="255" width="22" height="16" fill="#f59e0b" rx="2" opacity="0.9"/>
+      <rect x="210" y="250" width="18" height="24" fill="#fbbf24" rx="2" opacity="0.9"/>
+      <rect x="195" y="278" width="16" height="14" fill="#f59e0b" rx="2" opacity="0.9"/>
+
+      <!-- Coordinate Grid Lines & Overlays -->
+      <line x1="38" y1="260" x2="382" y2="260" stroke="#e8eef5" stroke-width="0.5" stroke-dasharray="4,6" opacity="0.2"/>
+      <line x1="38" y1="360" x2="382" y2="360" stroke="#e8eef5" stroke-width="0.5" stroke-dasharray="4,6" opacity="0.2"/>
+      <line x1="160" y1="196" x2="160" y2="454" stroke="#e8eef5" stroke-width="0.5" stroke-dasharray="4,6" opacity="0.2"/>
+      <line x1="280" y1="196" x2="280" y2="454" stroke="#e8eef5" stroke-width="0.5" stroke-dasharray="4,6" opacity="0.2"/>
+
+      <!-- Overlay Badges (lib/widgets/date_slide.dart lines 93-115) -->
+      <!-- Cloud Clearance Badge -->
+      <g transform="translate(50, 208)">
+        <rect x="0" y="0" width="88" height="24" rx="12" fill="#0b0f14" fill-opacity="0.82" stroke="#263241" stroke-width="1"/>
+        <circle cx="12" cy="12" r="3.5" fill="#10b981"/>
+        <text x="22" y="16" class="sans bright" font-size="10.5" font-weight="700">100% Clear</text>
+      </g>
+
+      <!-- Zoom / Fullscreen Modal Action Button (lib/widgets/date_slide.dart line 81) -->
+      <g transform="translate(334, 208)">
+        <circle cx="12" cy="12" r="12" fill="#0b0f14" fill-opacity="0.82" stroke="#263241" stroke-width="1"/>
+        <path d="M8,10 L8,8 L10,8 M14,8 L16,8 L16,10 M16,14 L16,16 L14,16 M10,16 L8,16 L8,14" fill="none" stroke="#e8eef5" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+
+      <!-- Latent Diffusion 2.5m Ground Resolution Indicator Tag -->
+      <g transform="translate(50, 420)">
+        <rect x="0" y="0" width="138" height="24" rx="6" fill="#0b0f14" fill-opacity="0.85" stroke="#10b981" stroke-width="1"/>
+        <text x="8" y="16" class="mono emerald" font-size="10" font-weight="700">OpenSR LDSR · 2.5m</text>
+      </g>
+    </g>
+
+    <!-- Outer Image Frame Border -->
+    <rect x="38" y="196" width="344" height="258" rx="14" ry="14" fill="none" stroke="#263241" stroke-width="1.5"/>
+
+    <!-- Temporal Date Scrubber / Slider (lib/screens/plot_detail_screen.dart & date_slide.dart) -->
+    <g transform="translate(38, 470)">
+      <rect x="0" y="0" width="344" height="74" rx="14" ry="14" fill="#141b24" stroke="#263241" stroke-width="1"/>
+      
+      <text x="16" y="24" class="sans bright" font-size="13" font-weight="700">Observation Baseline</text>
+      <text x="328" y="24" class="mono emerald" text-anchor="end" font-size="11" font-weight="600">5-Year Interval</text>
+
+      <!-- Mini Date Chips -->
+      <!-- Date 1: 2021-10-24 -->
+      <g transform="translate(16, 36)">
+        <rect x="0" y="0" width="144" height="26" rx="6" fill="#1c2631" stroke="#263241" stroke-width="1"/>
+        <text x="12" y="17" class="mono dim" font-size="11">2021-10-24</text>
+        <circle cx="130" cy="13" r="3" fill="#8fa1b5"/>
+      </g>
+
+      <!-- Date 2: 2026-10-18 (Current/Active) -->
+      <g transform="translate(184, 36)">
+        <rect x="0" y="0" width="144" height="26" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1.2"/>
+        <text x="12" y="17" class="mono emerald" font-size="11" font-weight="700">2026-10-18</text>
+        <circle cx="130" cy="13" r="4" fill="#10b981"/>
+      </g>
+    </g>
+
+    <!-- On-Demand Pipeline Trigger Status Tile (lib/screens/run_pipeline_screen.dart) -->
+    <g transform="translate(38, 560)">
+      <rect x="0" y="0" width="344" height="96" rx="14" ry="14" fill="#141b24" stroke="#263241" stroke-width="1"/>
+      
+      <circle cx="32" cy="32" r="16" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+      <path d="M28,26 L38,32 L28,38 Z" fill="#10b981"/>
+
+      <text x="58" y="28" class="sans bright" font-size="13" font-weight="700">Automated Pipeline Engine</text>
+      <text x="58" y="44" class="sans dim" font-size="11">Kaggle Kernel · GEE Sentinel-2 SR</text>
+
+      <!-- Status Badge (lib/screens/run_pipeline_screen.dart: COMPLETE badge) -->
+      <g transform="translate(16, 60)">
+        <rect x="0" y="0" width="88" height="22" rx="11" fill="#10b981" fill-opacity="0.2"/>
+        <text x="44" y="15" class="mono emerald" text-anchor="middle" font-size="10.5" font-weight="700">COMPLETE</text>
+      </g>
+
+      <g transform="translate(112, 60)">
+        <rect x="0" y="0" width="102" height="22" rx="11" fill="#38bdf8" fill-opacity="0.15"/>
+        <text x="51" y="15" class="mono" text-anchor="middle" font-size="10.5" font-weight="700" fill="#38bdf8">SYNCED CI</text>
+      </g>
+
+      <text x="328" y="75" class="mono dim" text-anchor="end" font-size="10">42.6 ms/tile</text>
+    </g>
+
+    <!-- Bottom Navigation Bar (lib/screens/main_navigation_screen.dart) -->
+    <g transform="translate(22, 694)">
+      <rect x="0" y="0" width="376" height="88" fill="#0b0f14" stroke="#263241" stroke-width="1"/>
+      
+      <!-- Nav Item 1: Coordinates (Active) -->
+      <g transform="translate(56, 16)">
+        <circle cx="16" cy="14" r="14" fill="#064e3b" fill-opacity="0.6"/>
+        <path d="M16,6 C11.6,6 8,9.6 8,14 C8,19.5 16,25 16,25 C16,25 24,19.5 24,14 C24,9.6 20.4,6 16,6 Z" fill="none" stroke="#10b981" stroke-width="2"/>
+        <circle cx="16" cy="13" r="2.5" fill="#10b981"/>
+        <text x="16" y="38" class="sans emerald" text-anchor="middle" font-size="10" font-weight="700">Plots</text>
+      </g>
+
+      <!-- Nav Item 2: Run Pipeline -->
+      <g transform="translate(172, 16)">
+        <path d="M10,8 L22,8 M10,14 L22,14 M10,20 L18,20" stroke="#8fa1b5" stroke-width="2" stroke-linecap="round"/>
+        <text x="16" y="38" class="sans dim" text-anchor="middle" font-size="10">Pipeline</text>
+      </g>
+
+      <!-- Nav Item 3: Settings -->
+      <g transform="translate(288, 16)">
+        <circle cx="16" cy="14" r="6" fill="none" stroke="#8fa1b5" stroke-width="2"/>
+        <path d="M16,4 L16,7 M16,21 L16,24 M6,14 L9,14 M23,14 L26,14" stroke="#8fa1b5" stroke-width="2" stroke-linecap="round"/>
+        <text x="16" y="38" class="sans dim" text-anchor="middle" font-size="10">Vault</text>
+      </g>
+
+      <!-- Home Indicator Bar -->
+      <rect x="118" y="70" width="140" height="4.5" rx="2.2" ry="2.2" fill="#e8eef5" opacity="0.3"/>
+    </g>
+  </g>
+</svg>

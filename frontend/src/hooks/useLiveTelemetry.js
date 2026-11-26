@@ -29,6 +29,7 @@ export function useLiveTelemetry(telemetry) {
 
   useEffect(() => {
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       setNow(new Date());
       setVals({ latency: jitter(sys.latencyMs), ingest: jitter(sys.ingestRateMBs), gpu: Math.round(jitter(sys.gpuLoadPct)) });
     }, 1000);
@@ -38,6 +39,7 @@ export function useLiveTelemetry(telemetry) {
   useEffect(() => {
     if (!telemetry.feed.length) return undefined;
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       const item = telemetry.feed[cursor.current++ % telemetry.feed.length];
       setFeed((f) => [makeEntry(item, new Date()), ...f].slice(0, 7));
     }, 3600);

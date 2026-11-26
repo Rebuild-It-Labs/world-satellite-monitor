@@ -13,8 +13,10 @@ import ThemeSwitcher from './components/ThemeSwitcher.jsx';
 import ThemeParticles from './components/ThemeParticles.jsx';
 import ThemeSplashModal from './components/ThemeSplashModal.jsx';
 import { useTheme } from './context/ThemeContext.jsx';
+import { useMonitoringTheme } from './monitoring/MonitoringThemeContext.jsx';
 import { useMonitoringData } from './hooks/useMonitoringData.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
+import ResourceControlsDrawer from './components/ui/ResourceControlsDrawer.jsx';
 
 // Lazy-loaded on-demand modal to keep initial website load lightweight
 const DocumentationHubModal = lazy(() => import('./components/DocumentationHubModal.jsx'));
@@ -23,16 +25,36 @@ const MIN_BOOT_MS = 1500;
 
 export default function App() {
   const { currentTheme, splashVisible, setSplashVisible } = useTheme();
+  const { activeTheme, setActiveTheme, isResourceActive, resourceData } = useMonitoringTheme();
   const { status, data, error } = useMonitoringData();
   const [selectedId, setSelectedId] = useState(null);
   const [selectedVessel, setSelectedVessel] = useState(null);
   const [selectedLandpoint, setSelectedLandpoint] = useState(null);
   const [maritimePanelOpen, setMaritimePanelOpen] = useState(false);
+  const [resourceDrawerOpen, setResourceDrawerOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
   const [recenterToken, setRecenterToken] = useState(0);
   const [stages, setStages] = useState({ data: false, geo: false, texture: false });
   const [bootDelayDone, setBootDelayDone] = useState(false);
   const [geoError, setGeoError] = useState(null);
+
+  // Synchronize visual theme switches to tailored monitoring domain defaults
+  useEffect(() => {
+    if (!currentTheme?.id) return;
+    if (currentTheme.id === 'money-heist') {
+      setActiveTheme('theme-finance');
+    } else if (currentTheme.id === 'dr-doom') {
+      setActiveTheme('theme-hazards');
+    } else if (currentTheme.id === 'spider-man') {
+      setActiveTheme('theme-signals');
+    } else if (currentTheme.id === 'harry-potter') {
+      setActiveTheme('theme-space');
+    } else if (currentTheme.id === 'beauty-beast') {
+      setActiveTheme('theme-earthobs');
+    } else if (currentTheme.id === 'mission-control') {
+      setActiveTheme('all-source-composite');
+    }
+  }, [currentTheme.id, setActiveTheme]);
 
   // Low data mode optimization (persisted)
   const [lowDataMode, setLowDataMode] = useState(() => {
@@ -203,12 +225,23 @@ export default function App() {
               onSelect={select}
               selectedSatelliteId={selectedSatelliteId}
               onSelectSatellite={handleSelectSatellite}
-              showOrbits={showOrbits}
-              showMaritime={true}
-              showRoutes={showRoutes}
-              showPorts={showPorts}
-              showShips={showShips}
+              showOrbits={showOrbits && isResourceActive('space_orbits')}
+              showMaritime={isResourceActive('maritime_ais') || isResourceActive('maritime_chokepoints')}
+              showRoutes={showRoutes && (isResourceActive('maritime_ais') || isResourceActive('maritime_chokepoints'))}
+              showPorts={showPorts && isResourceActive('maritime_chokepoints')}
+              showShips={showShips && isResourceActive('maritime_ais')}
               isLiveAis={isLiveAis}
+              showIss={isResourceActive('space_iss')}
+              issData={resourceData?.space_iss}
+              showAviation={isResourceActive('aviation_flights') || isResourceActive('aviation_military')}
+              flightsData={resourceData?.aviation_flights}
+              showSeismic={isResourceActive('seismic_usgs') || isResourceActive('seismic_emsc')}
+              seismicData={resourceData?.seismic_usgs}
+              emscData={resourceData?.seismic_emsc}
+              showHazards={isResourceActive('hazards_eonet')}
+              hazardsData={resourceData?.hazards_eonet}
+              showBanking={isResourceActive('finance_banking') || activeTheme?.id === 'theme-finance'}
+              bankingData={resourceData?.finance_banking}
               lowDataMode={lowDataMode}
               onSelectVessel={handleSelectVessel}
               onSelectLandpoint={handleSelectLandpoint}
@@ -246,6 +279,10 @@ export default function App() {
             lowDataMode={lowDataMode}
             onToggleLowData={handleToggleLowData}
             onOpenDocs={() => setDocsOpen(true)}
+            onOpenResourceDrawer={() => setResourceDrawerOpen(true)}
+            activeMonitoringTheme={activeTheme}
+            resourceData={resourceData}
+            isResourceActive={isResourceActive}
             onRecenter={() => {
               setFocusTargetOverride(null);
               setRecenterToken((t) => t + 1);
@@ -312,6 +349,12 @@ export default function App() {
               isMobile={isMobile}
             />
           )}
+
+          {/* Monitoring Feeds & Thematic Load-Balancing Controls Drawer */}
+          <ResourceControlsDrawer
+            isOpen={resourceDrawerOpen}
+            onClose={() => setResourceDrawerOpen(false)}
+          />
         </>
       )}
 

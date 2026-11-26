@@ -6,6 +6,7 @@ import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { getGlowTexture } from '../../lib/glowTexture.js';
 import { SEVERITY_STYLE } from '../../lib/format.js';
 import { useTheme } from '../../context/ThemeContext.jsx';
+import { isSurfacePointVisible } from '../../lib/occlusion.js';
 
 const DEFAULT_NEON = '#00ff88';
 const CIRCLE_PTS = Array.from({ length: 65 }, (_, i) => {
@@ -39,8 +40,20 @@ export default function PulsarMarker({ location, hovered, selected, onHover, onS
   const core = useRef();
   const reticle = useRef();
   const amt = useRef(0);
+  const groupRef = useRef();
+  const visibleRef = useRef(true);
 
   useFrame((state, dt) => {
+    // 3D Horizon Occlusion Check: P · C >= 1.0 (with 0.98 tolerance)
+    const isVisible = isSurfacePointVisible(pos, state.camera.position);
+    if (visibleRef.current !== isVisible) {
+      visibleRef.current = isVisible;
+      if (groupRef.current) groupRef.current.visible = isVisible;
+    }
+
+    // Skip per-frame animations and damping calculations when occluded behind the Earth
+    if (!isVisible) return;
+
     const t = state.clock.elapsedTime;
     amt.current = THREE.MathUtils.damp(amt.current, hovered || selected ? 1 : 0, 9, dt);
     const h = amt.current;
@@ -68,7 +81,7 @@ export default function PulsarMarker({ location, hovered, selected, onHover, onS
   const sev = SEVERITY_STYLE[severity] || SEVERITY_STYLE.STABLE;
 
   return (
-    <group position={pos} quaternion={quat} renderOrder={4}>
+    <group ref={groupRef} position={pos} quaternion={quat} renderOrder={4}>
       <Line points={BEAM} color={markerColor} lineWidth={1} transparent opacity={0.55} depthWrite={false} />
 
       <mesh ref={glow} renderOrder={4}>

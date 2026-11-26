@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SATELLITE_CONSTELLATION, getOrbitRingPoints, getSatelliteState } from '../../lib/satelliteOrbit.js';
+import { isElevatedObjectVisible, isSurfacePointVisible } from '../../lib/occlusion.js';
 
 function OrbitRing({ sat, isSelected }) {
   const points = useMemo(() => getOrbitRingPoints(sat), [sat]);
@@ -30,27 +31,40 @@ function SatelliteEntity({ sat, isSelected, isHovered, onSelect, onHover }) {
   const tmpBeamPoints = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], []);
   const beamGeom = useMemo(() => new THREE.BufferGeometry().setFromPoints(tmpBeamPoints), [tmpBeamPoints]);
 
-  useFrame((_, delta) => {
-    const state = getSatelliteState(sat, Date.now());
+  useFrame((state, delta) => {
+    const satState = getSatelliteState(sat, Date.now());
+    const isSatVisible = isElevatedObjectVisible(satState.pos, state.camera.position);
+    const isNadirVisible = isSurfacePointVisible(satState.nadirPos, state.camera.position);
+
     if (satRef.current) {
-      satRef.current.position.copy(state.pos);
-      satRef.current.lookAt(0, 0, 0); // nadir orientation toward earth center
+      satRef.current.visible = isSatVisible;
+      if (isSatVisible) {
+        satRef.current.position.copy(satState.pos);
+        satRef.current.lookAt(0, 0, 0); // nadir orientation toward earth center
+      }
     }
 
     if (beamRef.current) {
-      const posAttr = beamRef.current.geometry.attributes.position;
-      posAttr.setXYZ(0, state.pos.x, state.pos.y, state.pos.z);
-      posAttr.setXYZ(1, state.nadirPos.x, state.nadirPos.y, state.nadirPos.z);
-      posAttr.needsUpdate = true;
+      const beamVisible = isSatVisible || isNadirVisible;
+      beamRef.current.visible = beamVisible;
+      if (beamVisible) {
+        const posAttr = beamRef.current.geometry.attributes.position;
+        posAttr.setXYZ(0, satState.pos.x, satState.pos.y, satState.pos.z);
+        posAttr.setXYZ(1, satState.nadirPos.x, satState.nadirPos.y, satState.nadirPos.z);
+        posAttr.needsUpdate = true;
+      }
     }
 
     if (nadirDiscRef.current) {
-      nadirDiscRef.current.position.copy(state.nadirPos);
-      nadirDiscRef.current.lookAt(0, 0, 0);
+      nadirDiscRef.current.visible = isNadirVisible;
+      if (isNadirVisible) {
+        nadirDiscRef.current.position.copy(satState.nadirPos);
+        nadirDiscRef.current.lookAt(0, 0, 0);
 
-      pulseRef.current += delta * 3;
-      const s = 1 + 0.2 * Math.sin(pulseRef.current);
-      nadirDiscRef.current.scale.set(s, s, s);
+        pulseRef.current += delta * 3;
+        const s = 1 + 0.2 * Math.sin(pulseRef.current);
+        nadirDiscRef.current.scale.set(s, s, s);
+      }
     }
   });
 

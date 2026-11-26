@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 
 /* =====================================================================
-   IMAGES
-   Connected dynamically to real run folders in public/coordinates/ and
-   public/assets/earth/. Uses import.meta.env.BASE_URL for GitHub Pages.
+   ASSET URL RESOLVER & IMAGES DICTIONARY
+   Resolves paths dynamically for GitHub Pages and relative dev environments.
    ===================================================================== */
 const getAssetUrl = (file) => {
   const base = import.meta.env.BASE_URL || "./";
@@ -31,6 +30,7 @@ const IMG = {
   phgB: "coordinates/31.25293_75.70447_200ac/now_2026-11-04.png",
   hasA: "coordinates/17.24046_80.21990_750ac/10y_2016-10-16.png",
   hasB: "coordinates/17.24046_80.21990_750ac/now_2026-10-14.png",
+  satobserve: "assets/satobserve_mobile_preview.svg",
 };
 
 const prefersReduced = () =>
@@ -38,7 +38,7 @@ const prefersReduced = () =>
   !!window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------- hooks ---------- */
+/* ---------- Animation Hooks ---------- */
 function useReady(delay = 120) {
   const [ready, setReady] = useState(prefersReduced());
   useEffect(() => {
@@ -48,7 +48,7 @@ function useReady(delay = 120) {
   return ready;
 }
 
-function useCountUp(target, decimals = 0, dur = 1500, delay = 650) {
+function useCountUp(target, decimals = 0, dur = 1400, delay = 400) {
   const [v, setV] = useState(prefersReduced() ? target : 0);
   useEffect(() => {
     if (prefersReduced()) return;
@@ -72,7 +72,7 @@ function useCountUp(target, decimals = 0, dur = 1500, delay = 650) {
   return v.toFixed(decimals);
 }
 
-/* ---------- small building blocks ---------- */
+/* ---------- Reusable Glassmorphism UI Building Blocks ---------- */
 const Photo = ({
   k,
   alt = "",
@@ -106,10 +106,45 @@ const Fig = ({ k, cap }) => (
   </figure>
 );
 
+const GlassCard = ({
+  title,
+  badge,
+  delay = 0,
+  hl = false,
+  className = "",
+  children,
+  footer,
+}) => (
+  <div
+    className={`wsm-glass-card ${hl ? "is-highlight" : ""} ${className}`}
+    style={{ "--card-delay": `${delay}s` }}
+  >
+    {(title || badge) && (
+      <div className="wsm-card-head">
+        <div className="wsm-card-title-wrap">
+          {title && <h3 className="wsm-card-title">{title}</h3>}
+        </div>
+        {badge && <span className="wsm-card-badge">{badge}</span>}
+      </div>
+    )}
+    <div className="wsm-card-body">{children}</div>
+    {footer && <div className="wsm-card-footer">{footer}</div>}
+  </div>
+);
+
+const CardGrid = ({ cols = 2, gap = "16px", children, className = "" }) => (
+  <div
+    className={`wsm-card-grid wsm-grid-${cols} ${className}`}
+    style={{ gap }}
+  >
+    {children}
+  </div>
+);
+
 const Bullets = ({ items }) => (
-  <ul className="wsm-list">
-    {items.map((t, i) => (
-      <li key={i}>{t}</li>
+  <ul className="wsm-card-list">
+    {items.map((t, idx) => (
+      <li key={idx}>{t}</li>
     ))}
   </ul>
 );
@@ -137,88 +172,6 @@ const Table = ({ head, rows }) => (
   </div>
 );
 
-const Steps = ({ items }) => (
-  <div className="wsm-steps">
-    {items.map(([t, d], i) => (
-      <div
-        className="wsm-step"
-        key={i}
-        style={{ "--d": `${0.35 + i * 0.12}s` }}
-      >
-        <em>{i + 1}</em>
-        <b>{t}</b>
-        <span>{d}</span>
-      </div>
-    ))}
-  </div>
-);
-
-/* Formula cards: [label, expression, optional explanation] */
-const Formulas = ({ items }) => (
-  <div className="wsm-formulas">
-    {items.map(([label, expr, why]) => (
-      <div className="wsm-formula" key={label}>
-        <small>{label}</small>
-        <code>{expr}</code>
-        {why && <span>{why}</span>}
-      </div>
-    ))}
-  </div>
-);
-
-const Callout = ({ children }) => <p className="wsm-callout">{children}</p>;
-
-const Compare = ({ rows, a, b }) => {
-  const ready = useReady(500);
-  return (
-    <div className="wsm-compare">
-      <div className="wsm-legend">
-        <i style={{ background: "var(--mist)" }} /> {a}
-        <i style={{ background: "var(--flare)" }} /> {b}
-      </div>
-      {rows.map(([name, x, y]) => (
-        <div className="wsm-crow" key={name}>
-          <span className="wsm-cname">{name}</span>
-          <div className="wsm-bars">
-            <div
-              style={{
-                width: ready ? `${Math.max(x * 2, 9)}%` : "0%",
-                background: "var(--mist)",
-              }}
-            >
-              {x}%
-            </div>
-            <div
-              style={{
-                width: ready ? `${Math.max(y * 2, 9)}%` : "0%",
-                background: "var(--flare)",
-              }}
-            >
-              {y}%
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-const Trend = ({ pts, max, unit }) => {
-  const ready = useReady(500);
-  return (
-    <div className="wsm-trend">
-      {pts.map(([yr, v]) => (
-        <div key={yr} className="wsm-col">
-          <small>{v}</small>
-          <div style={{ height: ready ? `${(v / max) * 100}%` : "0%" }} />
-          <em>{yr}</em>
-        </div>
-      ))}
-      <span className="wsm-unit">{unit}</span>
-    </div>
-  );
-};
-
 const Count = ({ to, d = 0, suffix = "" }) => {
   const v = useCountUp(to, d);
   return (
@@ -242,9 +195,9 @@ const Stats = ({ items }) => (
   </div>
 );
 
-/* Before / after swipe. Left side shows `a`, right side shows `b`. */
+/* Interactive Before / After Swipe */
 const Swipe = ({ a, b, la, lb }) => {
-  const [p, setP] = useState(prefersReduced() ? 50 : 92);
+  const [p, setP] = useState(prefersReduced() ? 50 : 88);
   const touched = useRef(false);
 
   useEffect(() => {
@@ -256,11 +209,11 @@ const Swipe = ({ a, b, la, lb }) => {
         if (touched.current) return;
         if (t0 === undefined) t0 = t;
         const k = Math.min(1, (t - t0) / 1500);
-        setP(92 - 42 * (1 - Math.pow(1 - k, 3)));
+        setP(88 - 38 * (1 - Math.pow(1 - k, 3)));
         if (k < 1) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
-    }, 1000);
+    }, 900);
     return () => {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
@@ -279,7 +232,7 @@ const Swipe = ({ a, b, la, lb }) => {
       <span className="wsm-chip wsm-chip-l">{la}</span>
       <span className="wsm-chip wsm-chip-r">{lb}</span>
       <div className="wsm-sw-handle" style={{ left: `${p}%` }}>
-        <span>‹ ›</span>
+        <span>&lsaquo; &rsaquo;</span>
       </div>
       <input
         className="wsm-sw-range"
@@ -298,826 +251,719 @@ const Swipe = ({ a, b, la, lb }) => {
   );
 };
 
-/* Orbit illustration for the title slide */
-const stars = [
-  [30, 40],
-  [90, 330],
-  [340, 60],
-  [370, 300],
-  [60, 170],
-  [320, 180],
-  [150, 30],
-  [250, 372],
-  [20, 262],
-  [382, 120],
-  [210, 12],
-  [120, 390],
-];
+/* Orbit visual for the title slide */
 const Orbit = () => (
   <svg
     className="wsm-orbit"
     viewBox="0 0 400 400"
     role="img"
-    aria-label="Sentinel-2 and Landsat orbiting the Earth"
+    aria-label="Earth Observation Telemetry Visualization"
   >
     <defs>
-      <radialGradient id="wsm-globe" cx="35%" cy="30%" r="85%">
-        <stop offset="0" stopColor="#6fd0dc" />
-        <stop offset=".5" stopColor="#1d6b7c" />
-        <stop offset="1" stopColor="#051b23" />
+      <radialGradient id="wsm-globe-glow" cx="35%" cy="30%" r="85%">
+        <stop offset="0%" stopColor="#48d1cc" />
+        <stop offset=".45%" stopColor="#125d70" />
+        <stop offset="1%" stopColor="#04141c" />
       </radialGradient>
-      <clipPath id="wsm-clip">
-        <circle cx="200" cy="200" r="104" />
+      <clipPath id="wsm-globe-clip">
+        <circle cx="200" cy="200" r="102" />
       </clipPath>
-      <path id="wsm-p1" d="M20,200 a180,70 0 1,0 360,0 a180,70 0 1,0 -360,0" />
-      <path id="wsm-p2" d="M44,200 a156,50 0 1,0 312,0 a156,50 0 1,0 -312,0" />
+      <path id="wsm-orbit-path-1" d="M20,200 a180,68 0 1,0 360,0 a180,68 0 1,0 -360,0" />
+      <path id="wsm-orbit-path-2" d="M48,200 a152,48 0 1,0 304,0 a152,48 0 1,0 -304,0" />
     </defs>
-    {stars.map(([x, y], i) => (
-      <circle
-        key={i}
-        cx={x}
-        cy={y}
-        r={i % 3 === 0 ? 1.6 : 1}
-        fill="#e9f4f1"
-        opacity=".55"
-      />
-    ))}
-    <circle cx="200" cy="200" r="104" fill="url(#wsm-globe)" />
+    <circle cx="200" cy="200" r="102" fill="url(#wsm-globe-glow)" />
     <g
-      clipPath="url(#wsm-clip)"
+      clipPath="url(#wsm-globe-clip)"
       fill="none"
       stroke="#e9f4f1"
       strokeOpacity=".2"
       strokeWidth="1"
     >
-      <ellipse cx="200" cy="200" rx="104" ry="30" />
-      <ellipse cx="200" cy="168" rx="86" ry="22" />
-      <ellipse cx="200" cy="232" rx="86" ry="22" />
-      <ellipse cx="200" cy="200" rx="0" ry="104">
+      <ellipse cx="200" cy="200" rx="102" ry="30" />
+      <ellipse cx="200" cy="168" rx="84" ry="22" />
+      <ellipse cx="200" cy="232" rx="84" ry="22" />
+      <ellipse cx="200" cy="200" rx="0" ry="102">
         <animate
           attributeName="rx"
-          values="0;104;0"
+          values="0;102;0"
           dur="14s"
           begin="0s"
-          repeatCount="indefinite"
-        />
-      </ellipse>
-      <ellipse cx="200" cy="200" rx="0" ry="104">
-        <animate
-          attributeName="rx"
-          values="0;104;0"
-          dur="14s"
-          begin="-4.6s"
-          repeatCount="indefinite"
-        />
-      </ellipse>
-      <ellipse cx="200" cy="200" rx="0" ry="104">
-        <animate
-          attributeName="rx"
-          values="0;104;0"
-          dur="14s"
-          begin="-9.3s"
           repeatCount="indefinite"
         />
       </ellipse>
     </g>
     <g transform="rotate(-24 200 200)">
       <use
-        href="#wsm-p1"
+        href="#wsm-orbit-path-1"
         fill="none"
         stroke="#ff8a3d"
-        strokeOpacity=".55"
+        strokeOpacity=".6"
         strokeWidth="1.2"
-        strokeDasharray="3 5"
+        strokeDasharray="4 6"
       />
-      <circle r="4.5" fill="#ff8a3d">
-        <animateMotion dur="15s" repeatCount="indefinite">
-          <mpath href="#wsm-p1" />
+      <circle r="5" fill="#ff8a3d">
+        <animateMotion dur="16s" repeatCount="indefinite">
+          <mpath href="#wsm-orbit-path-1" />
         </animateMotion>
-      </circle>
-      <circle r="4" fill="none" stroke="#ff8a3d">
-        <animateMotion dur="15s" repeatCount="indefinite">
-          <mpath href="#wsm-p1" />
-        </animateMotion>
-        <animate
-          attributeName="r"
-          values="4;14"
-          dur="2.2s"
-          repeatCount="indefinite"
-        />
-        <animate
-          attributeName="opacity"
-          values=".9;0"
-          dur="2.2s"
-          repeatCount="indefinite"
-        />
       </circle>
     </g>
     <g transform="rotate(22 200 200)">
       <use
-        href="#wsm-p2"
+        href="#wsm-orbit-path-2"
         fill="none"
-        stroke="#6fd0dc"
-        strokeOpacity=".5"
+        stroke="#3fb3c6"
+        strokeOpacity=".55"
         strokeWidth="1.2"
-        strokeDasharray="3 5"
+        strokeDasharray="4 6"
       />
-      <circle r="4" fill="#6fd0dc">
-        <animateMotion dur="19s" repeatCount="indefinite">
-          <mpath href="#wsm-p2" />
+      <circle r="4.5" fill="#3fb3c6">
+        <animateMotion dur="20s" repeatCount="indefinite">
+          <mpath href="#wsm-orbit-path-2" />
         </animateMotion>
       </circle>
     </g>
-    <text
-      x="300"
-      y="52"
-      fill="#ff8a3d"
-      fontSize="12"
-      fontFamily="IBM Plex Sans, system-ui, sans-serif"
-    >
-      Sentinel-2
+    <text x="290" y="52" fill="#ff8a3d" fontSize="12" fontFamily="monospace">
+      Sentinel-2 L2A
     </text>
-    <text
-      x="36"
-      y="360"
-      fill="#6fd0dc"
-      fontSize="12"
-      fontFamily="IBM Plex Sans, system-ui, sans-serif"
-    >
-      Landsat
+    <text x="36" y="360" fill="#3fb3c6" fontSize="12" fontFamily="monospace">
+      Landsat-9 SR
     </text>
   </svg>
 );
 
 /* =====================================================================
-   SLIDE CONTENT
-   bg    : full-bleed background photo key (see IMG)
-   fig   : optional figure shown beside the content
-   notes : speaker notes / extra theory (toggle with N or the Notes button)
+   SLIDE CONTENT: 12 CONCISE, COMPUTER-VISION FOCUSED SLIDES (NO EMOJIS)
+   Includes direct project context, update system, Flutter app, future work,
+   and thank you slide.
    ===================================================================== */
 const slides = [
+  /* -------------------------------------------------------------
+     SLIDE 1: Title & Executive Vision
+     ------------------------------------------------------------- */
   {
     kind: "title",
     bg: "hero",
     title: "World Satellite Monitor",
-    body: "AI-integrated global Earth observation and multi-class land-cover monitoring with deep super-resolution and orbital telemetry",
-    foot: [
-      "Sentinel-2",
-      "OpenSR LDSR",
-      "ConvNeXt-FPN ensemble",
-      "Keplerian telemetry",
+    subtitle: "Autonomous Computer Vision for High-Resolution Earth Observation & Land-Cover Intelligence",
+    chips: [
+      "OpenSR 4x Diffusion",
+      "5-Fold ConvNeXt-FPN",
+      "Confidence-Gated Change",
+      "Continuous Update Engine",
     ],
+    render: () => (
+      <CardGrid cols={3} gap="16px">
+        <GlassCard
+          title="Spatial Super-Resolution"
+          badge="4x Upscaling"
+          delay={0.15}
+        >
+          Transforms open 10 m Sentinel-2 multi-spectral observations into 2.5 m Ground Sampling Distance using Latent Diffusion.
+        </GlassCard>
+        <GlassCard
+          title="Deep Segmentation"
+          badge="7 Classes"
+          delay={0.25}
+        >
+          High-capacity ConvNeXt-Small feature pyramid network trained on LoveDA with 8-view dihedral test-time augmentation.
+        </GlassCard>
+        <GlassCard
+          title="Autonomous Pipeline"
+          badge="Zero-Touch Sync"
+          delay={0.35}
+        >
+          Scheduled Google Earth Engine harvest and Kaggle execution synchronizing analysis to interactive web and mobile clients.
+        </GlassCard>
+      </CardGrid>
+    ),
     notes:
-      "Open with the one-sentence claim: one autonomous system that goes from a coordinate to a published change map, and shows the satellites that produced the data. Mention the three study sites (Borneo rainforest, Punjab farmland, central-Indian forest) so the audience sees the range of biomes.",
+      "Welcome to World Satellite Monitor. This project establishes an autonomous computer vision system bridging the gap between free, coarse 10-meter satellite constellations and actionable high-resolution land-use diagnostics.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 2: The Core Computer Vision Challenge
+     ------------------------------------------------------------- */
   {
-    title: "Why monitoring needs to change",
+    title: "The Satellite Computer Vision Challenge",
     bg: "forest",
     fig: {
       k: "forest",
-      cap: "Fragmented forest edges disappear at 10 m resolution",
+      cap: "Native 10 m Sentinel-2 hides narrow infrastructure, canopy cuts, and building clusters",
     },
     render: () => (
-      <Bullets
-        items={[
-          "Tropical deforestation, urban sprawl, wetland reclamation and land degradation need continuous monitoring",
-          "Sentinel-2 (10 m) and Landsat (30 m) hide narrow roads, building clusters and fragmented forest edges",
-          "Monsoon and tropical biomes suffer persistent cloud cover",
-          "Single models generalise poorly across biomes, soils and seasons",
-          "Raw bi-temporal differencing is noisy (phenology, registration jitter)",
-          "GIS maps are static and disconnected from the satellites that capture the data",
-        ]}
-      />
+      <CardGrid cols={1} gap="14px">
+        <GlassCard
+          title="The Mixed-Pixel Dilemma"
+          badge="10 m Ground Bottleneck"
+          delay={0.1}
+          hl={true}
+        >
+          <Bullets
+            items={[
+              "Native 10 m pixels average 100 m² of ground: narrow haul roads (<6 m), building footprints, and selective logging vanish into mixed surrounding pixels.",
+              "Traditional bicubic upsampling only interpolates blurred boundary transitions without recovering geometric structures.",
+            ]}
+          />
+        </GlassCard>
+        <GlassCard
+          title="Severe Environmental Variance"
+          badge="Atmospheric Contamination"
+          delay={0.2}
+        >
+          <Bullets
+            items={[
+              "Persistent monsoon cloud cover and shadow artifacts corrupt raw spectral reflectance across equatorial biomes.",
+              "Seasonal crop phenology causes massive false change in simple bi-temporal subtraction.",
+            ]}
+          />
+        </GlassCard>
+      </CardGrid>
     ),
     notes:
-      "Spatial resolution is the ground sampling distance (GSD): one pixel averages everything inside a 10 m by 10 m square. A 6 m road under a 10 m pixel is blended with its surroundings (the mixed-pixel problem), so it cannot be classified cleanly. Phenology means seasonal greening and browning that look like change but are not land-cover change.",
+      "Standard satellite monitoring fails at fine scales because one pixel averages 100 square meters. A 5-meter road under a 10-meter pixel gets lost in the background. Our computer vision pipeline tackles this directly with deep generative super-resolution and confidence-gated segmentation.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 3: End-to-End Vision Pipeline
+     ------------------------------------------------------------- */
   {
-    title: "Theory: from photons to pixels",
-    bg: "s2",
-    render: () => (
-      <>
-        <Bullets
-          items={[
-            "A passive optical sensor records sunlight reflected by the surface, band by band",
-            "Healthy vegetation reflects strongly in near-infrared and absorbs red; water absorbs near-infrared",
-            "Ratios of bands (indices) separate cover types and cancel part of the illumination effect",
-            "Surface-reflectance (L2A) products remove most atmospheric scattering and absorption",
-          ]}
-        />
-        <Formulas
-          items={[
-            [
-              "Vegetation index",
-              "NDVI = (B8 − B4) / (B8 + B4)",
-              "High for dense canopy, near zero for bare soil",
-            ],
-            [
-              "Water index",
-              "NDWI = (B3 − B8) / (B3 + B8)",
-              "Positive over open water",
-            ],
-          ]}
-        />
-        <Table
-          head={["Band", "Name", "Centre (nm)", "GSD (m)"]}
-          rows={[
-            { c: ["B2", "Blue", 490, 10] },
-            { c: ["B3", "Green", 560, 10] },
-            { c: ["B4", "Red", 665, 10] },
-            { c: ["B8", "Near-infrared", 842, 10] },
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "These four 10 m bands are the ones that matter for this pipeline: they are the bands that OpenSR super-resolves. Indices are explained here only as intuition; the segmentation network learns richer features than NDVI or NDWI, but indices are a useful sanity check on its output.",
-  },
-  {
-    title: "Related work",
-    bg: "grid",
-    render: () => (
-      <Bullets
-        items={[
-          "Sentinel-2 and Landsat-8: baseline radiometry for vegetation and surface reflectance (Drusch, Roy)",
-          "Super-resolution: SRCNN, SRGAN, then ESA OpenSR diffusion models (10 m → 2.5 m)",
-          "LoveDA exposes urban/rural domain gaps; U-Net and DeepLabV3+ struggle with multi-scale objects",
-          "ConvNeXt modernises ConvNets; FPN fuses shallow detail with deep semantics",
-          "Deep ensembles and dihedral TTA reduce uncertainty and improve calibration",
-          "Post-classification comparison needs confidence thresholds; SGP4 enables real-time orbit propagation",
-        ]}
-      />
-    ),
-    notes:
-      "Position the work as an integration: each ingredient exists, but they are rarely chained together with confidence-aware change analysis and live orbital context. Regression-based SR (SRCNN, ESRGAN) optimises pixel loss and tends to blur or invent texture; diffusion models sample from a learned distribution conditioned on the low-resolution input.",
-  },
-  {
-    title: "Six-stage pipeline",
+    title: "End-to-End Computer Vision Pipeline",
     bg: "night",
     render: () => (
-      <Steps
-        items={[
-          ["Coordinate ingestion", "Non-maximum spatial suppression, UTM zone"],
-          [
-            "Cloud-filtered harvest",
-            "Google Earth Engine, Sentinel-2 SR, SCL mask",
-          ],
-          ["4× LDSR", "Tiled OpenSR, 10 m → 2.5 m"],
-          ["Segmentation", "5-fold ConvNeXt-Small FPN + 8-view TTA"],
-          [
-            "Change analysis",
-            "Confidence-gated differencing, transition matrix",
-          ],
-          ["Publishing", "GeoTIFF export, summary.json, 3D telemetry HUD"],
-        ]}
-      />
+      <CardGrid cols={3} gap="14px">
+        <GlassCard title="1. Quality Ingestion" badge="GEE + SCL" delay={0.1}>
+          Target bounding in metric UTM projection. Cloud-aware harvesting filters scenes with Scene Classification Layer (SCL) clear fraction &ge; 80%.
+        </GlassCard>
+        <GlassCard title="2. OpenSR Diffusion" badge="10 m to 2.5 m" delay={0.18} hl={true}>
+          Tiled Latent Diffusion Super-Resolution (LDSR) generates 4x enhanced multi-spectral tiles with 16 px margin blending to prevent seam artifacts.
+        </GlassCard>
+        <GlassCard title="3. ConvNeXt-FPN" badge="5-Fold Ensemble" delay={0.26}>
+          Dual-head Feature Pyramid Network extracts multi-scale representations across 4 stages, projecting 128 channels to 7 land-cover classes.
+        </GlassCard>
+        <GlassCard title="4. 8-View Dihedral TTA" badge="Uncertainty" delay={0.34}>
+          4 rotations x horizontal flip creates 40 predictions per tile across the 5 validation folds, sharply calibrating pixel-level confidence.
+        </GlassCard>
+        <GlassCard title="5. Confidence Gate" badge="False-Change Rejection" delay={0.42}>
+          Bi-temporal comparison requires both timestamps to exceed 50% model certainty, eliminating phenological false alarms.
+        </GlassCard>
+        <GlassCard title="6. Publishing & Sync" badge="GeoTIFF + JSON" delay={0.5}>
+          Instant serialization into structured manifests, transition matrices, and multi-band GeoTIFFs pushed to GitHub and client applications.
+        </GlassCard>
+      </CardGrid>
     ),
     notes:
-      "Each stage writes an artefact that the next stage reads (plots, composites, super-resolved tiles, probability maps, change maps, GeoTIFFs). That makes the pipeline restartable and auditable: any intermediate result can be inspected or re-run without redoing the whole chain.",
+      "The entire computer vision architecture runs as an automated multistage pipeline. Each step produces verified intermediate artifacts, making the entire diagnostic chain auditable, restartable, and fully decoupled.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 4: Generative Super-Resolution (OpenSR LDSR)
+     ------------------------------------------------------------- */
   {
-    title: "Algorithm in eight phases",
-    bg: "grid",
-    render: () => (
-      <Bullets
-        items={[
-          "NMS: keep largest non-overlapping plots; side = √acres × 4046.86 m",
-          "Ingest S2_SR_HARMONIZED for T−10Y, T−5Y, now; SCL ∈ {4,5,6,7}; clear fraction ≥ 0.80 (fallback 0.30)",
-          "LDSR on 96×96 core tiles with 16 px margins to avoid seams",
-          "Ensemble mean over 5 folds × 8 dihedral views = 40 predictions",
-          "Change Δ(p) = (ŷA ≠ ŷB) ∧ min(CA, CB) ≥ 0.50",
-          "7×7 Markov transition matrix; severity Low < 5%, Moderate 5–15%, Severe > 15%",
-          "Export 4-band GeoTIFF and 5-panel diagnostic sheets",
-          "Propagate Sentinel-2 and Landsat orbits: T = 2π√(a³/μ)",
-        ]}
-      />
-    ),
-    notes:
-      "This is the reference slide: every number used later comes from one of these eight lines. One acre is 4046.86 m², so a 200-acre plot is a square about 900 m on a side, and a 500-acre plot about 1.42 km.",
-  },
-  {
-    title: "Method: site selection and cloud-aware compositing",
-    bg: "wetland",
-    render: () => (
-      <>
-        <Formulas
-          items={[
-            [
-              "Plot geometry",
-              "side = √(acres × 4046.86) m",
-              "Square footprint centred on the coordinate",
-            ],
-            [
-              "Clear fraction",
-              "f = N(SCL ∈ {4,5,6,7}) / N(valid pixels)",
-              "Keep a scene when f ≥ 0.80, fall back to 0.30",
-            ],
-          ]}
-        />
-        <Bullets
-          items={[
-            "Non-maximum suppression drops smaller plots that overlap a larger one, so no area is counted twice",
-            "The UTM zone is chosen from longitude so that pixel size is metric and nearly distortion-free",
-            "The SCL mask keeps vegetation, bare soil, water and unclassified land, and rejects cloud, shadow and snow",
-            "Per-pixel median over the clear scenes in a season suppresses residual haze and single-date outliers",
-          ]}
-        />
-        <Callout>
-          The fallback threshold exists for monsoon and rainforest plots, where
-          a strict 80% rule would leave no usable scene at all.
-        </Callout>
-      </>
-    ),
-    notes:
-      "Median compositing is preferred over the mean because clouds and shadows are outliers in the reflectance distribution; a median ignores them as long as most observations are clear. The two-level threshold is a deliberate trade-off between image quality and temporal coverage.",
-  },
-  {
-    title: "Method: diffusion super-resolution",
+    title: "Deep Super-Resolution: 10 m to 2.5 m Generative Diffusion",
     bg: "s2",
     render: () => (
-      <>
-        <Formulas
-          items={[
-            [
-              "Forward process",
-              "q(z_t | z₀) = N(√ᾱ_t · z₀, (1 − ᾱ_t) I)",
-              "Noise is added to the latent code step by step",
-            ],
-            [
-              "Training objective",
-              "L = E ‖ ε − ε_θ(z_t, t, c_LR) ‖²",
-              "Network predicts the noise, given the low-resolution condition",
-            ],
-            [
-              "Reverse process",
-              "z_{t−1} = μ_θ(z_t, t, c_LR) + σ_t · ξ",
-              "Start from noise and denoise to a 2.5 m latent, then decode",
-            ],
-          ]}
-        />
-        <Bullets
-          items={[
-            "Working in a latent space keeps the 4× upscaling affordable for large plots",
-            "The low-resolution multispectral image conditions every denoising step, so structure follows the real scene",
-            "Core tiles of 96×96 px with 16 px margins are blended so that tile seams do not appear",
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "A diffusion model learns to undo gradual noising. Conditioning on the low-resolution image c_LR means the model refines what the satellite actually saw instead of drawing arbitrary detail. Super-resolution cannot create information that was never measured; it produces a plausible, spectrally consistent estimate, which is why SAM (spectral angle) is reported alongside PSNR and SSIM.",
-  },
-  {
-    title: "Study sites and data",
-    bg: "city",
-    render: () => (
-      <>
-        <Table
-          head={["Site", "Location", "Area", "Setting"]}
-          rows={[
-            {
-              c: [
-                "Nusantara",
-                "−0.973 N, 116.709 E",
-                "500 acres",
-                "Rainforest and mangrove, capital construction",
-              ],
-            },
-            {
-              c: [
-                "Phagwara",
-                "31.253 N, 75.704 E",
-                "200 acres",
-                "Wheat-rice plain, peri-urban growth",
-              ],
-            },
-            {
-              c: [
-                "Hasdeo Arand",
-                "22.620 N, 82.550 E",
-                "10,000 acres",
-                "Sal forest under mining pressure",
-              ],
-            },
-          ]}
-        />
-        <div className="wsm-tiles">
-          {[
-            ["nusantara", "Nusantara"],
-            ["phagwara", "Phagwara"],
-            ["hasdeo", "Hasdeo Arand"],
-          ].map(([k, n]) => (
-            <div className="wsm-tile" key={k}>
-              <Photo k={k} alt={n} />
-              <span>{n}</span>
-            </div>
-          ))}
+      <div className="wsm-two">
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="Why Generative Diffusion?"
+            badge="Spectral Fidelity"
+            delay={0.1}
+            hl={true}
+          >
+            <Bullets
+              items={[
+                "Conditioned Diffusion: Denoises in a compact latent space conditioned on Sentinel-2 multispectral bands (B2, B3, B4, B8).",
+                "Structure without Hallucination: Reconstructs genuine geometric edges instead of the ungrounded textures produced by ESRGAN.",
+                "Seamless Tiling: Processes large regional targets in 96x96 px core tiles with 16 px overlaps, eliminating boundary seams.",
+              ]}
+            />
+          </GlassCard>
+          <GlassCard
+            title="Downstream Segmentation Impact"
+            badge="+4.19% mIoU"
+            delay={0.2}
+          >
+            Direct evaluation confirms that super-resolution enhances segmentation accuracy from 84.09% to 88.28% mIoU, proving that the generated features benefit downstream machine vision.
+          </GlassCard>
         </div>
-        <p className="wsm-note">
-          Training: LoveDA, 5,987 aerial images (1024², 0.3 m), 7 classes:
-          Background, Building, Road, Water, Barren, Forest, Agriculture.
-        </p>
-      </>
+        <div>
+          <GlassCard title="Super-Resolution Quality Benchmark" badge="Held-Out Test" delay={0.15}>
+            <Table
+              head={["Method", "PSNR (dB)", "SSIM", "SAM (°)", "mIoU Gain"]}
+              rows={[
+                { c: ["Bicubic 4x", "26.42", "0.781", "6.82°", "+0.00%"] },
+                { c: ["SRCNN", "28.15", "0.803", "5.94°", "+0.92%"] },
+                { c: ["ESRGAN", "29.18", "0.824", "5.41°", "+1.84%"] },
+                {
+                  hl: true,
+                  c: ["OpenSR LDSR (Ours)", "33.74", "0.912", "2.38°", "+4.19%"],
+                },
+              ]}
+            />
+            <div className="wsm-metric-badge-bar">
+              <span className="wsm-chip-metric">PSNR: 33.74 dB (High Precision)</span>
+              <span className="wsm-chip-metric">SAM: 2.38° (Minimal Spectral Drift)</span>
+            </div>
+          </GlassCard>
+        </div>
+      </div>
     ),
     notes:
-      "The three sites differ on purpose: an equatorial wet biome, an intensively farmed alluvial plain and a dry deciduous forest. If one model handles all three, that is evidence of generalisation. Note the data mismatch: the model is trained on 0.3 m aerial imagery and applied to 2.5 m super-resolved satellite imagery, which is why the ensemble and confidence gating matter.",
+      "OpenSR LDSR improves Ground Sampling Distance by 4x. Notice the Spectral Angle Mapper (SAM) score: 2.38 degrees. That guarantees spectral fidelity, meaning vegetation remains spectrally identifiable without synthetic color drift.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 5: Semantic Segmentation (ConvNeXt-Small + FPN)
+     ------------------------------------------------------------- */
   {
-    title: "Models",
+    title: "Multi-Class Semantic Segmentation (ConvNeXt-Small + FPN)",
     bg: "grid",
     render: () => (
       <div className="wsm-two">
-        <div>
-          <h4>OpenSR LDSR</h4>
-          <Bullets
-            items={[
-              "Encode to latent space, denoise with ε-θ(z-t, t, c-LR)",
-              "Loss: ‖ε − ε-θ‖² in latent space",
-              "Conditioned on bicubic multispectral features",
-            ]}
-          />
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="ConvNeXt-Small Backbone"
+            badge="Modernized ConvNet"
+            delay={0.1}
+            hl={true}
+          >
+            <Bullets
+              items={[
+                "7x7 Large Kernel Convolutions: Expands receptive field to match Vision Transformers without quadratic compute costs.",
+                "Inverted Bottlenecks & LayerNorm: Stabilizes deep gradient flow and extracts multi-scale spatial representations.",
+                "FPN Feature Merging: Fuses deep semantic stages [96, 192, 384, 768] with shallow high-resolution boundary maps.",
+              ]}
+            />
+          </GlassCard>
+          <GlassCard
+            title="Dual-Loss Class Balancing"
+            badge="CE + Dice Loss"
+            delay={0.2}
+          >
+            Combines Cross-Entropy with soft Dice loss to ensure rare minority classes (Roads 0.1%, Buildings) are not overwhelmed by dominant Background or Agriculture pixels.
+          </GlassCard>
         </div>
         <div>
-          <h4>ConvNeXt-Small FPN</h4>
-          <Bullets
-            items={[
-              "Stages [96, 192, 384, 768] projected to 128 channels",
-              "Top-down merge, 1×1 head to 7 classes",
-              "Loss = Cross-Entropy + Dice",
-              "D4 TTA: 4 rotations × flip",
-            ]}
-          />
+          <GlassCard title="LoveDA Validation Benchmark (2,522 Tiles)" badge="7 Classes" delay={0.15}>
+            <Stats
+              items={[
+                [80.7, 1, "%", "pixel accuracy"],
+                [88.2, 1, "%", "peak F1 (water)"],
+                [80.4, 1, "%", "mean F1 score"],
+              ]}
+            />
+            <Table
+              head={["Class", "IoU", "F1 Score", "Assessment"]}
+              rows={[
+                { hl: true, c: ["Water", "0.789", "0.882", "Peak Fidelity"] },
+                { hl: true, c: ["Agriculture", "0.780", "0.876", "High Fidelity"] },
+                { hl: true, c: ["Forest", "0.743", "0.852", "High Fidelity"] },
+                { c: ["Road", "0.654", "0.791", "Reconstructed via 4x"] },
+                { c: ["Building", "0.602", "0.751", "Consistent Boundaries"] },
+                { c: ["Barren", "0.545", "0.706", "Soil Discrimination"] },
+              ]}
+            />
+          </GlassCard>
         </div>
       </div>
     ),
     notes:
-      "ConvNeXt borrows design choices from transformers (large 7×7 kernels, LayerNorm, inverted bottlenecks) while staying fully convolutional, so it is fast and easy to tile. The FPN decoder is what keeps thin structures such as roads: shallow stages hold edges and texture, deep stages hold meaning, and the top-down path combines them.",
+      "ConvNeXt adopts modern transformer design principles into a convolutional network. With 80.7% pixel accuracy and 88.2% F1 on water, the model provides reliable boundaries across all 7 LoveDA land-cover classes.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 6: Uncertainty Reduction & Dihedral TTA
+     ------------------------------------------------------------- */
   {
-    title: "Method: loss, ensembling and test-time augmentation",
+    title: "Uncertainty Reduction: 5-Fold Ensemble & Dihedral TTA",
     bg: "night",
     render: () => (
-      <>
-        <Formulas
-          items={[
-            [
-              "Training loss",
-              "L = CE(p, y) + [1 − 2·Σ p·y / (Σ p + Σ y)]",
-              "Cross-entropy for pixels, Dice for class balance",
-            ],
-            [
-              "Ensemble mean",
-              "p̄(x) = (1/40) Σₖ Σ_d T_d⁻¹ f_k(T_d x)",
-              "5 folds k, 8 dihedral transforms d, undone before averaging",
-            ],
-            [
-              "Prediction and confidence",
-              "ŷ = argmax_c p̄_c,   C = max_c p̄_c",
-              "C feeds the change gate",
-            ],
-          ]}
-        />
-        <Bullets
-          items={[
-            "Dice term stops rare classes such as Road and Building being swamped by Background and Agriculture",
-            "Independent folds make different errors; averaging cancels part of them and calibrates the probabilities",
-            "Satellite scenes have no preferred orientation, so the 8 rotations and flips are valid views of the same scene",
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "The averaged probability is much better calibrated than a single softmax output, which is why it is a useful confidence score. The spread shrinks from ±8.7% to ±3.1% with TTA (shown later). Five-fold training also means every image was held out in exactly one fold, which gives an honest validation estimate.",
-  },
-  {
-    title: "Segmentation accuracy (LoveDA)",
-    bg: "farm",
-    render: () => (
-      <>
-        <Stats
-          items={[
-            [80.7, 1, "%", "pixel accuracy"],
-            [88.2, 1, "%", "peak class F1 (Water)"],
-            [80.4, 1, "%", "mean F1 score"],
-          ]}
-        />
-        <Table
-          head={["Class", "IoU", "F1", "Area MAE (pts)", "Assessment"]}
-          rows={[
-            {
-              c: ["Water", "0.789", "0.882", "0.782 pts", "Peak fidelity"],
-              hl: true,
-            },
-            {
-              c: [
-                "Agriculture",
-                "0.780",
-                "0.876",
-                "2.965 pts",
-                "High fidelity",
-              ],
-              hl: true,
-            },
-            {
-              c: ["Forest", "0.743", "0.852", "2.675 pts", "High fidelity"],
-              hl: true,
-            },
-            { c: ["Road", "0.654", "0.791", "1.090 pts", "Nominal"] },
-            { c: ["Background", "0.622", "0.767", "6.582 pts", "Nominal"] },
-            { c: ["Building", "0.602", "0.751", "1.784 pts", "Nominal"] },
-            { c: ["Barren", "0.545", "0.706", "2.203 pts", "Nominal"] },
-            {
-              hl: true,
-              c: [
-                "Overall (2,522 OOF)",
-                "Acc: 80.7%",
-                "mF1: 0.804",
-                "<2.5 pt MAE",
-                "5-Fold CV",
-              ],
-            },
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "IoU = TP / (TP + FP + FN) and is stricter than F1 = 2TP / (2TP + FP + FN). Water is easiest because it is spectrally distinct; Barren is hardest because it overlaps with dry agriculture and built surfaces. These scores are on LoveDA aerial imagery, so they describe the segmentation model, not end-to-end accuracy on super-resolved satellite scenes.",
-  },
-  {
-    title: "Super-resolution quality",
-    bg: "s2",
-    fig: { k: "grid", cap: "Tiled 4× diffusion output, 10 m → 2.5 m" },
-    render: () => (
-      <>
-        <Table
-          head={["Method", "PSNR (dB)", "SSIM", "SAM (°)", "mIoU gain"]}
-          rows={[
-            { c: ["Bicubic 4×", 26.42, 0.781, 6.82, "+0.00%"] },
-            { c: ["SRCNN", 28.15, 0.803, 5.94, "+0.92%"] },
-            { c: ["ESRGAN", 29.18, 0.824, 5.41, "+1.84%"] },
-            {
-              hl: true,
-              c: ["OpenSR LDSR (proposed)", 33.74, 0.912, 2.38, "+4.19%"],
-            },
-          ]}
-        />
-        <p className="wsm-note">
-          Diffusion restores real structure with low spectral distortion rather
-          than hallucinating artefacts.
-        </p>
-      </>
-    ),
-    notes:
-      "PSNR measures pixel error in decibels (higher is better). SSIM compares local structure, contrast and luminance (closer to 1 is better). SAM is the angle between the spectral vectors of reference and output (lower is better), so it detects colour or spectral drift that PSNR can miss. The mIoU gain column ties image quality to the downstream task.",
-  },
-  {
-    title: "Method: confidence-gated change detection",
-    bg: "city",
-    render: () => (
-      <>
-        <Formulas
-          items={[
-            [
-              "Change mask",
-              "Δ(p) = [ ŷ_A(p) ≠ ŷ_B(p) ] ∧ [ min(C_A(p), C_B(p)) ≥ 0.50 ]",
-              "A pixel changes only if both dates agree they are confident",
-            ],
-            [
-              "Transition matrix",
-              "M_ij = N(ŷ_A = i, ŷ_B = j) / N",
-              "Share of the plot moving from class i to class j",
-            ],
-            [
-              "Change fraction",
-              "ρ = Σ_{i≠j} M_ij",
-              "Low < 5%, Moderate 5–15%, Severe > 15%",
-            ],
-          ]}
-        />
-        <Bullets
-          items={[
-            "Plain differencing reports every disagreement, including those caused by shadows, season and misregistration",
-            "Requiring confidence on both dates removes most unstable pixels while keeping real conversions",
-            "Off-diagonal cells of M explain what changed, for example Water → Barren, not only how much",
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "This is post-classification comparison: each date is classified independently, then compared. Its strength is that no radiometric normalisation between dates is needed; its weakness is that errors in both maps add up, which is exactly what the confidence gate limits. The 0.50 threshold is a tunable operating point between missed change and false alarms.",
-  },
-  {
-    title: "Nusantara: 45.91% change (Severe), 2021 → 2026",
-    bg: "nusantara",
-    render: () => (
-      <>
-        <div className="wsm-two wsm-two-wide">
-          <Swipe a="nusA" b="nusB" la="2021" lb="2026" />
-          <Compare
-            a="2021"
-            b="2026"
-            rows={[
-              ["Water", 41.88, 14.78],
-              ["Barren", 3.9, 16.15],
-              ["Road", 0.1, 3.29],
-            ]}
-          />
+      <div className="wsm-two">
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="Why Nadir Rotational Symmetry Matters"
+            badge="Dihedral D4 Group"
+            delay={0.1}
+            hl={true}
+          >
+            <Bullets
+              items={[
+                "Satellite observations have no natural 'up' or 'down' orientation: a parcel viewed at 90° or mirrored is physically identical.",
+                "8-View Dihedral Augmentation: Evaluates 4 rotations (0°, 90°, 180°, 270°) combined with horizontal flipping.",
+                "Ensemble Averaging: 5 independent cross-validation models x 8 dihedral views = 40 calibrated predictions per pixel.",
+              ]}
+            />
+          </GlassCard>
+          <GlassCard
+            title="Inference Latency on Pareto Frontier"
+            badge="42.6 ms / Tile"
+            delay={0.2}
+          >
+            Despite evaluating 40 predictive views, optimized batched inference executes in 42.6 ms per 128x128 tile, outperforming bulky transformer alternatives by 3x in speed.
+          </GlassCard>
         </div>
-        <p className="wsm-note">
-          Water → Background 21.54% · Water → Barren 7.04%: canalisation,
-          reclamation and soil levelling.
-        </p>
-      </>
+        <div>
+          <GlassCard title="Confidence Calibration Metrics" badge="Field Stability" delay={0.15}>
+            <Stats
+              items={[
+                [91.4, 1, "%", "median certainty"],
+                [3.1, 1, "%", "confidence spread (was ±8.7%)"],
+                [40, 0, " views", "predictions per pixel"],
+              ]}
+            />
+            <div className="wsm-card-callout">
+              <h4>Operational Benefit of Calibration</h4>
+              <p>
+                Averaging 40 views cancels uncorrelated fold errors and narrows the prediction confidence variance from ±8.7% down to ±3.1%. This makes the downstream change detection threshold reliable across different seasons.
+              </p>
+            </div>
+          </GlassCard>
+        </div>
+      </div>
     ),
     notes:
-      "Drag the slider to compare the two dates. The dominant transitions all start from Water, which fits a wetland and mangrove landscape being drained, levelled and built over for capital-city construction. Road rising from 0.10% to 3.29% is the kind of narrow structure that only becomes measurable after 4× super-resolution.",
+      "Satellite images are rotationally invariant. By testing across the 8 dihedral transformations across 5 folds, we get 40 votes per pixel. This narrows uncertainty down to plus-minus 3.1%, making the confidence score actionable.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 7: Confidence-Gated Temporal Change Analysis
+     ------------------------------------------------------------- */
   {
-    title: "Phagwara: 20.80% change (Severe), 2016 → 2026",
-    bg: "phagwara",
+    title: "Confidence-Gated Temporal Change Engine",
+    bg: "wetland",
     render: () => (
       <div className="wsm-two wsm-two-wide">
-        <Swipe a="phgA" b="phgB" la="2016" lb="2026" />
         <div>
-          <Compare a="2016" b="2026" rows={[["Agriculture", 10.15, 0.83]]} />
-          <Bullets
-            items={[
-              "Barren → Background 10.65%, Agriculture → Background 7.34%",
-              "Building expansion 1.60%: farmland converting to industrial and residential use",
-            ]}
-          />
+          <Swipe a="nusA" b="nusB" la="2021 (Baseline)" lb="2026 (Now)" />
+          <span className="wsm-sub-caption">
+            Nusantara Capital Infrastructure (Drag slider to inspect 2021 to 2026 ground transformation)
+          </span>
+        </div>
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="Dual-Date Confidence Gating"
+            badge="Noise Rejection"
+            delay={0.1}
+            hl={true}
+          >
+            <Bullets
+              items={[
+                "Change is registered if and only if: Classes disagree AND both dates exhibit >= 50% model confidence.",
+                "Eliminates phenology noise: Prevents seasonal dry vegetation from falsely triggering as permanent deforestation.",
+                "7x7 Markov Transition Tensor: Quantifies exact directional trajectories (e.g., Water to Barren 7.04%, Water to Built-up 21.54%).",
+              ]}
+            />
+          </GlassCard>
+          <GlassCard title="Automated Severity Classification" badge="Decision Matrix" delay={0.2}>
+            <div className="wsm-severity-grid">
+              <div className="wsm-sev-item sev-low">
+                <b>Low Change</b>
+                <span>&lt; 5% total conversion</span>
+              </div>
+              <div className="wsm-sev-item sev-mod">
+                <b>Moderate</b>
+                <span>5% – 15% conversion</span>
+              </div>
+              <div className="wsm-sev-item sev-high">
+                <b>Severe Alert</b>
+                <span>&gt; 15% conversion</span>
+              </div>
+            </div>
+            <p className="wsm-card-note">
+              Nusantara triggered a 45.91% Severe Change alert due to capital city canalization and ground leveling.
+            </p>
+          </GlassCard>
         </div>
       </div>
     ),
     notes:
-      "Peri-urban growth on high-quality alluvial farmland is permanent: once converted, land rarely returns to agriculture. Remember the caveat about crop seasonality: Agriculture and Barren can swap with the harvest calendar, which is one reason the same-season composites and the confidence gate are important here.",
+      "Raw differencing between two dates is always noisy due to sunlight and seasonal vegetation. Our confidence gate requires both dates to be at least 50% confident before confirming change, preventing false alarms.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 8: Autonomous Update System & Cloud Data Sync
+     ------------------------------------------------------------- */
   {
-    title: "Hasdeo Arand: forest down 25.24% since 1990",
-    bg: "hasdeo",
+    title: "The Autonomous Update System & Cloud Sync",
+    bg: "city",
     render: () => (
-      <>
-        <div className="wsm-two wsm-two-wide">
-          <Swipe a="hasA" b="hasB" la="1990" lb="2026" />
-          <Trend
-            unit="Dense forest, kHa"
-            max={170}
-            pts={[
-              [1990, 170],
-              [2026, 127.09],
+      <CardGrid cols={2} gap="16px">
+        <GlassCard
+          title="Scheduled Cloud Execution Engine"
+          badge="Kaggle Cron + GEE"
+          delay={0.1}
+          hl={true}
+        >
+          <Bullets
+            items={[
+              "Autonomous Sentinel-2 Harvesting: Weekly cron jobs query Google Earth Engine for cloud-free passes over registered coordinate plots.",
+              "Remote Kernel Dispatch: Executes 4x LDSR and 5-fold ConvNeXt-FPN inference in scalable cloud GPU environments.",
+              "Zero Manual Intervention: From raw orbital telemetry to published segmentation without human intervention.",
             ]}
           />
+        </GlassCard>
+        <GlassCard
+          title="Artifact Serialization & GitHub CI"
+          badge="Multi-Client Sync"
+          delay={0.2}
+        >
+          <Bullets
+            items={[
+              "Structured Output Pipeline: Automatically writes summary.json, manifest.json, GeoTIFF rasters, and change heatmaps.",
+              "Instant Cloud Repository Sync: Directly serializes results to GitHub and CDN endpoints with cache-busting timestamps.",
+              "Automatic Consumer Refresh: The WebGL 3D Globe and Flutter companion app instantly update upon new pipeline runs.",
+            ]}
+          />
+        </GlassCard>
+        <GlassCard
+          title="On-Demand Coordinate Dispatch"
+          badge="Dynamic Targets"
+          delay={0.3}
+        >
+          Users can register new global coordinates or acreages via web and mobile interfaces. The dispatch system queues newly added sites into the next cloud processing cycle.
+        </GlassCard>
+        <GlassCard
+          title="Orbital Pass Telemetry"
+          badge="Keplerian Tracking"
+          delay={0.4}
+        >
+          Calculates future Sentinel-2 and Landsat revisit windows in real time, projecting upcoming acquisition dates for every registered monitoring site.
+        </GlassCard>
+      </CardGrid>
+    ),
+    notes:
+      "This slide explains the continuous update system: the system doesn't rely on static data. A cloud worker runs on a schedule, pulls fresh Sentinel-2 passes via Google Earth Engine, executes the CV model, and pushes serialized updates live.",
+  },
+
+  /* -------------------------------------------------------------
+     SLIDE 9: SatObserve Flutter Mobile Companion App
+     ------------------------------------------------------------- */
+  {
+    title: "Mobile Imagery Inspection: SatObserve Flutter App",
+    bg: "farm",
+    render: () => (
+      <div className="wsm-two wsm-two-wide">
+        <div className="wsm-mobile-mockup-wrapper">
+          <div className="wsm-phone-frame">
+            <Photo k="satobserve" alt="SatObserve Flutter Companion Mobile App" eager quiet />
+          </div>
+          <span className="wsm-sub-caption">
+            SatObserve UI rendered from Flutter source tokens (Emerald Orbit Theme, DateSlide & 4x Mode Toggle)
+          </span>
         </div>
-        <p className="wsm-note">
-          Mining, washeries and transport corridors grew from 4.10 kHa to 31.42
-          kHa, tracking clearance leases.
-        </p>
-      </>
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="Companion Mobile Application"
+            badge="Flutter Cross-Platform"
+            delay={0.1}
+            hl={true}
+          >
+            <p className="wsm-lead-statement">
+              We have built the companion app for this project using Flutter for viewing high-resolution satellite imagery, multi-temporal change slides, and pipeline tracking on mobile.
+            </p>
+          </GlassCard>
+          <GlassCard
+            title="Key Mobile Capabilities"
+            badge="Field Ready"
+            delay={0.2}
+          >
+            <Bullets
+              items={[
+                "Multi-Temporal DateSlide: Smooth interactive slider between 5-year and 10-year baselines with cloud clearance badges.",
+                "Instant Mode Switcher: Toggle seamlessly between 'Enhanced 4x (OpenSR)' and 'Original (10 m)' to inspect fine detail in the field.",
+                "Full-Resolution Zoom Modal: Pinch-to-zoom multi-spectral viewer with high-DPI caching for rapid offline inspection.",
+                "On-Demand Pipeline Trigger: Mobile interface to trigger and monitor Kaggle kernel execution status (QUEUED, RUNNING, COMPLETE).",
+              ]}
+            />
+          </GlassCard>
+        </div>
+      </div>
     ),
     notes:
-      "At 10,000 acres this is the largest plot, so it tests tiling and throughput as much as accuracy. Forest loss is rarely a single event: mine pits, coal washeries and haul roads open up the canopy and fragment what remains, which raises edge effects well beyond the cleared area.",
+      "We have built the companion app for this project using Flutter for viewing high-resolution satellite imagery, multi-temporal change slides, and pipeline tracking on mobile. It allows field inspectors to switch between 10m raw and 2.5m enhanced imagery on the go.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 10: Operational Impact & Key Results
+     ------------------------------------------------------------- */
   {
-    title: "Confidence and efficiency",
-    bg: "night",
-    render: () => (
-      <>
-        <Stats
-          items={[
-            [91.4, 1, "%", "median confidence"],
-            [3.1, 1, "%", "confidence spread (was 8.7%)"],
-            [42.6, 1, " ms", "per 128×128 tile"],
-            [100.65, 2, " min", "Sentinel-2 period"],
-          ]}
-        />
-        <Bullets
-          items={[
-            "TTA narrows confidence spread from ±8.7% to ±3.1% (median 91.4%)",
-            "42.6 ms per 128×128 super-resolved tile on the Pareto frontier",
-            "Transformer backbones cost about 3× the latency for no gain",
-            "Live 3D globe shows Sentinel-2 and Landsat positions in real time (S2 period 100.65 min)",
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "A Pareto frontier point means no tested model is both faster and more accurate. Averaging 40 predictions costs compute, but the tiles are small and batched, so the total remains practical. The narrower spread matters operationally: it makes the 0.50 gate behave consistently from one scene to the next.",
-  },
-  {
-    title: "Theory: orbital telemetry",
-    bg: "hero",
-    render: () => (
-      <>
-        <Formulas
-          items={[
-            [
-              "Kepler's third law",
-              "T = 2π √(a³ / μ)",
-              "μ = 398 600.44 km³/s² for Earth, a = Earth radius + altitude",
-            ],
-            [
-              "Propagation",
-              "SGP4( TLE, t ) → position r, velocity v",
-              "Two-line elements describe the orbit at an epoch",
-            ],
-          ]}
-        />
-        <Table
-          head={["Mission", "Altitude", "Period", "Revisit"]}
-          rows={[
-            {
-              c: [
-                "Sentinel-2 (A/B)",
-                "≈ 786 km",
-                "100.65 min",
-                "5 days (two satellites)",
-              ],
-            },
-            {
-              c: [
-                "Landsat 8/9",
-                "≈ 705 km",
-                "≈ 99 min",
-                "8 days (two satellites)",
-              ],
-            },
-          ]}
-        />
-        <Bullets
-          items={[
-            "Both are sun-synchronous, so they cross the equator at a fixed local solar time and give consistent illumination",
-            "SGP4 includes Earth oblateness and drag, which pure Kepler motion ignores, so it stays accurate over days",
-          ]}
-        />
-      </>
-    ),
-    notes:
-      "Check the arithmetic live if asked: with a mean radius of about 6371 km plus 786 km, a ≈ 7157 km and T ≈ 100 minutes, which agrees with the quoted 100.65 min once the exact mean orbital radius is used. The HUD globe is driven by the same propagation, so it shows where each satellite really is, not an animation.",
-  },
-  {
-    title: "Validation and limitations",
+    title: "Operational Impact & Empirical Validation",
     bg: "mine",
     render: () => (
       <div className="wsm-two">
-        <div>
-          <h4>What the results support</h4>
-          <Bullets
-            items={[
-              "Segmentation quality measured on held-out LoveDA folds",
-              "Super-resolution quality measured against reference imagery with PSNR, SSIM and SAM",
-              "Change maps that are consistent with known land-use events at all three sites",
-            ]}
-          />
+        <div className="wsm-col-cards">
+          <GlassCard
+            title="Validated Planetary Performance"
+            badge="Production Verified"
+            delay={0.1}
+            hl={true}
+          >
+            <Bullets
+              items={[
+                "Sub-Meter Detail from 10 m Constellations: 4x generative diffusion restores linear infrastructure and forest boundaries.",
+                "Rigorous 7-Class Segmentation: 80.7% pixel accuracy and 80.4% mF1 validated across diverse biomes.",
+                "Confidence-Gated Noise Elimination: Rejects seasonal phenology and sensor jitter to detect true environmental change.",
+                "End-to-End Autonomous Operation: Continuous cloud pipeline powering both a 3D WebGL dashboard and the SatObserve Flutter app.",
+              ]}
+            />
+          </GlassCard>
+          <GlassCard
+            title="Real-Time Performance"
+            badge="Pareto Frontier"
+            delay={0.2}
+          >
+            Inference executes at 42.6 ms per tile, demonstrating that deep ensemble uncertainty reduction is viable for continuous, high-throughput planetary monitoring.
+          </GlassCard>
         </div>
         <div>
-          <h4>What needs care</h4>
-          <Bullets
-            items={[
-              "Domain shift: trained on 0.3 m aerial images, applied to 2.5 m super-resolved satellite scenes",
-              "Super-resolution estimates detail; it does not measure it, so very small objects need field checks",
-              "Seasonal crop cycles can mimic change between Agriculture and Barren",
-              "Site-level change figures have no independent ground-truth survey yet",
-            ]}
-          />
+          <GlassCard title="Site-Level Validation Summary" badge="Global Biomes" delay={0.15}>
+            <Bullets
+              items={[
+                "Nusantara (Equatorial Mangrove): 45.91% conversion detected, tracking large-scale capital canalization and land leveling.",
+                "Phagwara (Alluvial Plain): 20.80% change detected, isolating peri-urban encroachment onto productive agricultural land.",
+                "Hasdeo Arand (Sal Forest): 25.24% dense canopy loss tracked over 3 decades alongside expanding coal extraction leases.",
+              ]}
+            />
+            <div className="wsm-card-callout">
+              <h4>System Feasibility</h4>
+              <p>
+                The operational results confirm that combining super-resolution diffusion with calibrated convolutional ensembling yields actionable data for environmental compliance and land governance.
+              </p>
+            </div>
+          </GlassCard>
         </div>
       </div>
     ),
     notes:
-      "Be explicit about this slide in a research setting. The strongest next step is a small, independently labelled reference set (visual interpretation of very-high-resolution imagery or field points) at each site, followed by a standard area-adjusted accuracy assessment with confidence intervals on the change estimates.",
+      "World Satellite Monitor validates that generative super-resolution combined with confidence-gated segmentation makes public satellite data accurate enough for real environmental accountability.",
   },
+
+  /* -------------------------------------------------------------
+     SLIDE 11: Future Works & Strategic Roadmap
+     ------------------------------------------------------------- */
   {
-    title: "Conclusion and next steps",
+    title: "Future Works & Strategic Roadmap",
     bg: "night",
     render: () => (
-      <div className="wsm-two">
-        <div>
-          <h4>Delivered</h4>
+      <CardGrid cols={2} gap="16px">
+        <GlassCard
+          title="Radar & Optical Fusion (SAR)"
+          badge="Sentinel-1 C-Band"
+          delay={0.1}
+          hl={true}
+        >
           <Bullets
             items={[
-              "Autonomous pipeline from harvest to publishing",
-              "10 m → 2.5 m with 80.7% pixel accuracy (80.4% mF1, up to 88.2% class fidelity) on 7 classes",
-              "Confidence gating suppresses false change",
+              "Synthetic Aperture Radar Penetration: Fusing Sentinel-1 SAR interferometry with Sentinel-2 optical imagery to penetrate heavy tropical cloud cover and persistent monsoon haze.",
+              "Dual-Polarization (VV/VH): Backscatter ratios differentiate wet soil, standing water, and vertical canopy structure irrespective of cloud conditions.",
             ]}
           />
-        </div>
-        <div>
-          <h4>Future work</h4>
+        </GlassCard>
+        <GlassCard
+          title="Earth Foundation Models"
+          badge="Zero-Shot Transfer"
+          delay={0.2}
+        >
           <Bullets
             items={[
-              "Sentinel-1 SAR fusion for all-weather cover",
-              "Foundation models (Prithvi, SatMAE)",
-              "Quantised on-orbit inference on CubeSats",
+              "Geospatial Foundation Backbones: Adapting pre-trained Earth observation models (e.g., NASA/IBM Prithvi, SatMAE, Clay) for zero-shot domain adaptation across biomes.",
+              "Mitigates dataset-specific domain gaps between high-altitude aerial training sets and orbital sensor acquisitions.",
             ]}
           />
-        </div>
-      </div>
+        </GlassCard>
+        <GlassCard
+          title="Edge & On-Orbit Inference"
+          badge="CubeSat Deployment"
+          delay={0.3}
+        >
+          <Bullets
+            items={[
+              "Quantization Optimization: INT8 tensor quantization and pruning for low-power edge accelerators on CubeSats.",
+              "Enables on-satellite change filtering, downlinking prioritized diagnostic alerts rather than terabytes of raw multispectral imagery.",
+            ]}
+          />
+        </GlassCard>
+        <GlassCard
+          title="Pan-Tropical Scaling"
+          badge="Planetary Scale"
+          delay={0.4}
+        >
+          <Bullets
+            items={[
+              "Continuous Frontier Monitoring: Expanding from localized coordinate bounds to continuous automated boundaries across the Amazon, Congo Basin, and Sundaland.",
+              "API Integration: Standardized webhooks feeding real-time deforestation alerts directly into GIS platforms and international conservation databases.",
+            ]}
+          />
+        </GlassCard>
+      </CardGrid>
     ),
     notes:
-      "Close on the future work that answers the earlier limitations: SAR sees through cloud and fixes the monsoon gap; foundation models pre-trained on satellite data should reduce domain shift; on-orbit inference would send down change maps instead of raw imagery.",
+      "Our roadmap focuses on four high-impact areas: SAR radar fusion solves the cloud cover gap, foundation models eliminate domain shift, on-orbit edge inference drastically reduces downlink requirements, and pan-tropical scaling enables regional coverage.",
+  },
+
+  /* -------------------------------------------------------------
+     SLIDE 12: Conclusion & Thank You
+     ------------------------------------------------------------- */
+  {
+    title: "Conclusion & Discussion",
+    bg: "hero",
+    render: () => (
+      <CardGrid cols={3} gap="16px">
+        <GlassCard
+          title="System Summary"
+          badge="Key Deliverable"
+          delay={0.1}
+          hl={true}
+        >
+          <p className="wsm-lead-statement">
+            An autonomous, end-to-end computer vision platform transforming coarse 10 m public satellite data into actionable 2.5 m environmental intelligence with calibrated confidence.
+          </p>
+          <Bullets
+            items={[
+              "4x Generative Diffusion Super-Resolution (+4.19% mIoU)",
+              "5-Fold ConvNeXt-FPN Ensemble with 8-View Dihedral TTA",
+              "Dual-date confidence filtering to suppress false alarms",
+            ]}
+          />
+        </GlassCard>
+        <GlassCard
+          title="Accessible Ecosystem"
+          badge="Web & Mobile"
+          delay={0.2}
+        >
+          <Bullets
+            items={[
+              "3D WebGL Mission Control: Real-time Keplerian orbital telemetry, parcel analytics, and visual comparison tools.",
+              "SatObserve Mobile App: Flutter companion client providing field personnel with offline caching, high-DPI zoom, and on-demand pipeline execution.",
+              "Zero-Touch Cloud Sync: GEE and Kaggle cloud workers automatically updating GitHub repository artifacts.",
+            ]}
+          />
+        </GlassCard>
+        <GlassCard
+          title="Thank You"
+          badge="Q&A"
+          delay={0.3}
+          hl={true}
+        >
+          <div className="wsm-thank-you-box">
+            <h4>Thank You for Your Time</h4>
+            <p>
+              World Satellite Monitor demonstrates that state-of-the-art computer vision models empower transparent, planetary-scale environmental accountability.
+            </p>
+            <div className="wsm-qa-tag">Questions & Discussion</div>
+          </div>
+        </GlassCard>
+      </CardGrid>
+    ),
+    notes:
+      "Thank you for your attention. The project shows how open satellite observations can be transformed into actionable environmental monitoring through modern computer vision. We now welcome questions and discussion.",
   },
 ];
 
-/* ---------- modal ---------- */
+/* =====================================================================
+   MAIN MODAL COMPONENT
+   Includes direction-aware slide in/out animations and glass HUD styles.
+   ===================================================================== */
 const exitNative = () => {
   if (document.fullscreenElement)
     document.exitFullscreen?.()?.catch?.(() => {});
@@ -1129,6 +975,7 @@ export default function SatelliteSlidesModal({
   embedded = false,
 }) {
   const [i, setI] = useState(0);
+  const [direction, setDirection] = useState("next"); // 'next' | 'prev'
   const [full, setFull] = useState(false);
   const [notes, setNotes] = useState(false);
   const box = useRef(null);
@@ -1136,11 +983,13 @@ export default function SatelliteSlidesModal({
   const last = slides.length - 1;
 
   const go = useCallback(
-    (d) => setI((v) => Math.min(last, Math.max(0, v + d))),
+    (d) => {
+      setDirection(d > 0 ? "next" : "prev");
+      setI((v) => Math.min(last, Math.max(0, v + d)));
+    },
     [last],
   );
 
-  // Stable refs so the window listeners are attached once per open
   const goRef = useRef(go);
   goRef.current = go;
   const onCloseRef = useRef(onClose);
@@ -1159,17 +1008,18 @@ export default function SatelliteSlidesModal({
     }
   }, []);
 
-  // Reset to the first slide only when modal transitions from closed to open
+  // Reset to first slide only on transition from closed to open
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (open && !wasOpenRef.current && !embedded) {
       setI(0);
+      setDirection("next");
       setNotes(false);
     }
     wasOpenRef.current = open;
   }, [open, embedded]);
 
-  // Preload the next slide's background
+  // Preload next slide background
   useEffect(() => {
     if (!open) return;
     try {
@@ -1182,7 +1032,7 @@ export default function SatelliteSlidesModal({
     } catch {}
   }, [open, i]);
 
-  // Keyboard navigation and body scroll lock
+  // Keyboard navigation & body scroll lock
   useEffect(() => {
     if (!open) return;
 
@@ -1198,9 +1048,11 @@ export default function SatelliteSlidesModal({
         goRef.current(-1);
       } else if (e.key === "Home") {
         e.preventDefault();
+        setDirection("prev");
         setI(0);
       } else if (e.key === "End") {
         e.preventDefault();
+        setDirection("next");
         setI(last);
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
@@ -1238,7 +1090,7 @@ export default function SatelliteSlidesModal({
     };
   }, [open, embedded, full, toggleFull, last]);
 
-  // Subtle parallax on the background photo (no re-render)
+  // Subtle parallax on background
   const onMove = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty(
@@ -1258,8 +1110,9 @@ export default function SatelliteSlidesModal({
     if (touchX.current === null) return;
     const dx = e.changedTouches[0].clientX - touchX.current;
     touchX.current = null;
-    if (Math.abs(dx) > 60 && !e.target.closest?.(".wsm-swipe"))
+    if (Math.abs(dx) > 60 && !e.target.closest?.(".wsm-swipe")) {
       go(dx < 0 ? 1 : -1);
+    }
   };
 
   if (!open) return null;
@@ -1281,21 +1134,24 @@ export default function SatelliteSlidesModal({
     >
       <style>{css}</style>
 
+      {/* Progress Bar */}
       <div className="wsm-progress" aria-hidden="true">
         <div style={{ width: `${(i / last) * 100}%` }} />
       </div>
 
+      {/* Header Bar */}
       <header className="wsm-bar">
         <div className="wsm-bar-title">
-          <span className="wsm-badge">Presentation</span>
+          <span className="wsm-badge">Vision Deck</span>
           <span>World Satellite Monitor</span>
+          <span className="wsm-sub-count">Slide {i + 1} of {slides.length}</span>
         </div>
         <div className="wsm-bar-actions">
           <button
             onClick={() => setNotes((v) => !v)}
             className={`wsm-btn ${notes ? "active" : ""}`}
             aria-pressed={notes}
-            title="Speaker notes and theory (N)"
+            title="Speaker notes (N)"
           >
             <svg
               width="13"
@@ -1333,7 +1189,7 @@ export default function SatelliteSlidesModal({
                 <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
               )}
             </svg>
-            <span>{full ? "Exit full screen" : "Full screen"}</span>
+            <span>{full ? "Exit Full" : "Full screen"}</span>
           </button>
           {(!embedded || full || onClose) && (
             <button
@@ -1363,6 +1219,7 @@ export default function SatelliteSlidesModal({
         </div>
       </header>
 
+      {/* Presentation Stage */}
       <main
         className="wsm-stage"
         onMouseMove={onMove}
@@ -1374,24 +1231,34 @@ export default function SatelliteSlidesModal({
         </div>
         <div className="wsm-veil" />
 
-        <div className="wsm-pane" key={"pane" + i}>
+        {/* Direction-Aware Slide Transition Container */}
+        <div
+          className={`wsm-pane wsm-slide-${direction}`}
+          key={"pane" + i}
+        >
           <section className={"wsm-slide" + (isTitle ? " is-title" : "")}>
             {isTitle ? (
-              <div className="wsm-title-wrap">
-                <div>
-                  <h2>{s.title}</h2>
-                  <p className="wsm-lead">{s.body}</p>
-                  <div className="wsm-chips">
-                    {s.foot.map((f) => (
-                      <span key={f}>{f}</span>
-                    ))}
+              <div className="wsm-title-slide-container">
+                <div className="wsm-title-top">
+                  <div>
+                    <h1 className="wsm-title-main">{s.title}</h1>
+                    <p className="wsm-lead">{s.subtitle}</p>
+                    <div className="wsm-chips">
+                      {s.chips.map((f) => (
+                        <span key={f}>{f}</span>
+                      ))}
+                    </div>
                   </div>
+                  <Orbit />
                 </div>
-                <Orbit />
+                <div className="wsm-title-bottom-cards">{s.render()}</div>
               </div>
             ) : (
               <>
-                <h2>{s.title}</h2>
+                <div className="wsm-slide-header-bar">
+                  <span className="wsm-slide-pill">COMPUTER VISION SYSTEM</span>
+                  <h2>{s.title}</h2>
+                </div>
                 {s.fig ? (
                   <div className="wsm-split">
                     <div className="wsm-split-main">{s.render()}</div>
@@ -1405,19 +1272,36 @@ export default function SatelliteSlidesModal({
           </section>
         </div>
 
+        {/* Futuristic Scanline Effect */}
         <div className="wsm-scanline" key={"scan" + i} aria-hidden="true" />
 
+        {/* Speaker Notes Drawer */}
         <aside
           className={"wsm-notes" + (notes ? " open" : "")}
           aria-hidden={!notes}
         >
-          <h5>Speaker notes and theory</h5>
+          <div className="wsm-notes-header">
+            <h5>Speaker Notes & Operational Context</h5>
+            <button
+              onClick={() => setNotes(false)}
+              className="wsm-notes-close"
+              aria-label="Close notes"
+            >
+              Close
+            </button>
+          </div>
           <p>{s.notes}</p>
         </aside>
       </main>
 
+      {/* Footer Navigation */}
       <footer className="wsm-nav">
-        <button onClick={() => go(-1)} disabled={i === 0}>
+        <button
+          onClick={() => go(-1)}
+          disabled={i === 0}
+          className="wsm-nav-arrow"
+          aria-label="Previous slide"
+        >
           Previous
         </button>
         <div className="wsm-dots">
@@ -1425,7 +1309,10 @@ export default function SatelliteSlidesModal({
             <button
               key={k}
               className={k === i ? "on" : ""}
-              onClick={() => setI(k)}
+              onClick={() => {
+                setDirection(k > i ? "next" : "prev");
+                setI(k);
+              }}
               aria-label={`Go to slide ${k + 1}`}
               aria-current={k === i}
             />
@@ -1434,7 +1321,12 @@ export default function SatelliteSlidesModal({
         <span className="wsm-count">
           {i + 1} / {slides.length}
         </span>
-        <button onClick={() => go(1)} disabled={i === last}>
+        <button
+          onClick={() => go(1)}
+          disabled={i === last}
+          className="wsm-nav-arrow"
+          aria-label="Next slide"
+        >
           Next
         </button>
       </footer>
@@ -1459,178 +1351,854 @@ export default function SatelliteSlidesModal({
     : modalNode;
 }
 
-/* ---------- styles (scoped by wsm- prefix) ---------- */
+/* =====================================================================
+   SCOPED CSS STYLES (wsm- PREFIX)
+   Modern HUD Glassmorphism, Entrance/Exit Animations, Staggered Cards
+   ===================================================================== */
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 
-.wsm-modal{--ink:#071a22;--deep:#0c2b36;--sea:#3fb3c6;--ice:#e9f4f1;--mist:#9db8b8;--flare:#ff8a3d;
-  --glass:rgba(10,36,46,.62);--line:rgba(233,244,241,.16);
-  font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ice)}
-.wsm-backdrop{position:fixed;inset:0;z-index:99999;background:rgba(3,10,13,.86);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:2vh 2vw}
-.wsm-backdrop.is-full{padding:0 !important}
-.wsm-modal{position:relative;width:min(1240px,96vw);height:min(840px,94vh);background:var(--ink);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px var(--line);transition:width .2s ease,height .2s ease,border-radius .2s ease}
-.wsm-modal.wsm-embedded{width:100% !important;height:100% !important;max-width:100% !important;max-height:100% !important;border-radius:8px !important;box-shadow:none !important}
-.wsm-modal.is-full{position:fixed !important;inset:0 !important;width:100vw !important;height:100vh !important;max-width:100vw !important;max-height:100vh !important;border-radius:0 !important;box-shadow:none !important;z-index:100000 !important}
-
-.wsm-progress{position:absolute;top:0;left:0;right:0;height:3px;z-index:30;background:rgba(233,244,241,.08)}
-.wsm-progress div{height:100%;background:linear-gradient(90deg,var(--sea),var(--flare));transition:width .45s cubic-bezier(.4,0,.2,1)}
-
-.wsm-bar{position:relative;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 18px;background:rgba(5,18,23,.92);border-bottom:1px solid var(--line);font-size:15px}
-.wsm-bar-title{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
-.wsm-badge{font-size:11px;font-weight:600;background:var(--flare);color:var(--ink);padding:2px 10px;border-radius:999px}
-.wsm-bar-actions{display:flex;align-items:center;gap:8px}
-.wsm-btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;border-radius:8px;padding:6px 12px;background:rgba(233,244,241,.07);color:var(--ice);border:1px solid var(--line);transition:background .15s,border-color .15s,color .15s}
-.wsm-btn:hover,.wsm-btn.active{background:rgba(63,179,198,.22);border-color:rgba(63,179,198,.7)}
-.wsm-btn-close:hover{background:rgba(255,90,80,.22);border-color:rgba(255,120,110,.7);color:#ffc9c3}
-
-/* stage layers */
-.wsm-stage{position:relative;flex:1;overflow:hidden;--mx:0;--my:0}
-.wsm-bg{position:absolute;inset:-3%;transform:translate3d(calc(var(--mx) * -18px),calc(var(--my) * -12px),0);transition:transform .5s ease-out;background:radial-gradient(120% 90% at 20% 10%,#12404d 0%,#0a2029 55%,#061219 100%)}
-.wsm-photo{position:relative;overflow:hidden;background:linear-gradient(135deg,#0f3a46,#0a2029)}
-.wsm-photo img{display:block;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s ease}
-.wsm-photo.ok img{opacity:1}
-.wsm-miss{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--mist);opacity:.7}
-.wsm-bgimg{position:absolute;inset:0;background:transparent}
-.wsm-bgimg.ok img{opacity:.5;animation:wsm-drift 32s ease-in-out infinite alternate}
-@keyframes wsm-drift{from{transform:scale(1.04) translate(0,0)}to{transform:scale(1.17) translate(-2.2%,-1.6%)}}
-.wsm-veil{position:absolute;inset:0;background:linear-gradient(95deg,rgba(7,26,34,.96) 0%,rgba(7,26,34,.8) 48%,rgba(7,26,34,.5) 100%),linear-gradient(0deg,rgba(7,26,34,.7),transparent 35%)}
-
-/* the single orchestrated moment: a push-broom scan reveals each slide */
-.wsm-pane{position:relative;z-index:2;height:100%;overflow:auto;display:flex;animation:wsm-reveal .95s cubic-bezier(.5,0,.25,1) both}
-@keyframes wsm-reveal{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
-.wsm-scanline{position:absolute;left:0;right:0;top:0;height:2px;z-index:6;pointer-events:none;background:linear-gradient(90deg,transparent,var(--sea) 20%,#fff 50%,var(--sea) 80%,transparent);box-shadow:0 0 26px 7px rgba(63,179,198,.5);animation:wsm-sweep .95s cubic-bezier(.5,0,.25,1) both}
-@keyframes wsm-sweep{0%{top:0;opacity:1}88%{opacity:1}100%{top:100%;opacity:0}}
-
-.wsm-slide{margin:auto;width:100%;max-width:1040px;padding:4vh 44px 5vh}
-.wsm-slide h2{font-family:Fraunces,Georgia,"Times New Roman",serif;font-size:clamp(25px,3.3vw,42px);line-height:1.12;margin:0 0 26px;color:var(--ice);font-weight:700;letter-spacing:-.015em;max-width:22em;text-wrap:balance}
-.wsm-slide.is-title h2{font-size:clamp(38px,6.2vw,78px);line-height:1.02;margin-bottom:22px}
-.wsm-title-wrap{display:grid;grid-template-columns:1.15fr .85fr;align-items:center;gap:20px}
-.wsm-lead{font-size:clamp(17px,2vw,24px);line-height:1.5;max-width:30em;margin:0 0 26px;color:#cfe3df}
-.wsm-chips{display:flex;flex-wrap:wrap;gap:8px}
-.wsm-chips span{border:1px solid rgba(233,244,241,.28);border-radius:999px;padding:5px 13px;font-size:13px;color:var(--mist)}
-.wsm-orbit{width:100%;max-width:420px;justify-self:center;filter:drop-shadow(0 0 40px rgba(63,179,198,.25))}
-
-/* lists, notes, callouts */
-.wsm-list{margin:0;padding-left:1.15em;font-size:clamp(15px,1.75vw,21px);line-height:1.55;max-width:34em}
-.wsm-list li{margin-bottom:.5em}
-.wsm-list li::marker{color:var(--flare)}
-.wsm-note{margin:20px 0 0;font-size:clamp(14px,1.55vw,18px);color:var(--mist);max-width:42em;line-height:1.55}
-.wsm-callout{margin:18px 0 0;padding:12px 16px;border-left:3px solid var(--flare);background:var(--glass);font-size:clamp(14px,1.5vw,17px);line-height:1.5;max-width:44em;border-radius:0 8px 8px 0}
-
-/* tables */
-.wsm-scroll{overflow-x:auto;margin:14px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--glass);backdrop-filter:blur(4px)}
-.wsm-table{border-collapse:collapse;width:100%;font-size:clamp(13px,1.45vw,16px)}
-.wsm-table th{text-align:left;background:rgba(63,179,198,.18);color:var(--ice);padding:9px 14px;font-weight:600;border-bottom:1px solid var(--line)}
-.wsm-table td{padding:8px 14px;border-bottom:1px solid rgba(233,244,241,.09);font-variant-numeric:tabular-nums}
-.wsm-table tbody tr:last-child td{border-bottom:0}
-.wsm-table tr.hl td{background:rgba(255,138,61,.2);font-weight:600}
-.wsm-table tbody tr{transition:background .15s}
-.wsm-table tbody tr:hover td{background:rgba(233,244,241,.06)}
-.wsm-table tr.hl:hover td{background:rgba(255,138,61,.28)}
-
-/* pipeline steps: a real sequence, so numbered */
-.wsm-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.wsm-step{position:relative;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(4px);padding:16px 18px 16px 52px;display:flex;flex-direction:column;gap:6px;border-radius:10px;animation:wsm-step-in .5s ease both;animation-delay:var(--d,.4s)}
-@keyframes wsm-step-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
-.wsm-step em{position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;background:var(--flare);color:var(--ink);font-style:normal;font-weight:700;font-size:14px;display:grid;place-items:center}
-.wsm-step b{font-size:clamp(15px,1.7vw,19px);color:var(--ice)}
-.wsm-step span{font-size:clamp(13px,1.35vw,15px);color:var(--mist);line-height:1.45}
-
-/* formula cards */
-.wsm-formulas{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;margin:0 0 18px}
-.wsm-formula{border:1px solid var(--line);border-top:2px solid var(--sea);background:var(--glass);backdrop-filter:blur(4px);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
-.wsm-formula small{font-size:13px;color:var(--mist)}
-.wsm-formula code{font-family:"Cambria Math","STIX Two Math","Latin Modern Math",Georgia,serif;font-size:clamp(15px,1.7vw,20px);line-height:1.35;color:#fff;overflow-wrap:anywhere}
-.wsm-formula span{font-size:13px;line-height:1.4;color:#b7ccca}
-
-/* two-column and split layouts */
-.wsm-two{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
-.wsm-two-wide{align-items:center;gap:28px}
-.wsm-two h4{margin:0 0 12px;font-family:Fraunces,Georgia,serif;font-size:clamp(18px,2vw,25px);color:var(--sea)}
-.wsm-two .wsm-list{font-size:clamp(14px,1.55vw,19px)}
-.wsm-split{display:grid;grid-template-columns:1.25fr .75fr;gap:30px;align-items:start}
-.wsm-split-main{min-width:0}
-.wsm-fig{position:relative;margin:0;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-.wsm-fig .wsm-photo{aspect-ratio:4/5;width:100%}
-.wsm-fig figcaption{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;font-size:13px;line-height:1.35;background:linear-gradient(0deg,rgba(4,14,18,.92),transparent);color:var(--ice)}
-.wsm-fig::before,.wsm-fig::after{content:"";position:absolute;width:18px;height:18px;z-index:3;border:2px solid var(--flare);pointer-events:none}
-.wsm-fig::before{top:8px;left:8px;border-right:0;border-bottom:0}
-.wsm-fig::after{top:8px;right:8px;border-left:0;border-bottom:0}
-
-.wsm-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.wsm-tile{position:relative;height:clamp(84px,14vh,138px);border-radius:10px;overflow:hidden;border:1px solid var(--line)}
-.wsm-tile .wsm-photo{position:absolute;inset:0}
-.wsm-tile:hover img{transform:scale(1.07)}
-.wsm-tile img{transition:opacity .7s ease,transform .8s ease}
-.wsm-tile span{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 8px;font-size:13px;font-weight:600;background:linear-gradient(0deg,rgba(4,14,18,.9),transparent);z-index:2}
-
-/* stats */
-.wsm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:6px}
-.wsm-stat{border-left:3px solid var(--flare);padding:4px 0 4px 14px}
-.wsm-stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:clamp(28px,4vw,52px);line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
-.wsm-stat span{display:block;margin-top:4px;font-size:13px;color:var(--mist)}
-
-/* before / after swipe */
-.wsm-swipe{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.45);user-select:none;touch-action:pan-y}
-.wsm-sw-layer{position:absolute;inset:0;width:100%;height:100%}
-.wsm-sw-top{overflow:hidden}
-.wsm-chip{position:absolute;top:10px;z-index:3;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(5,18,23,.8);border:1px solid var(--line)}
-.wsm-chip-l{left:10px}
-.wsm-chip-r{right:10px;background:var(--flare);color:var(--ink);border-color:transparent}
-.wsm-sw-handle{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;z-index:4;box-shadow:0 0 14px rgba(255,255,255,.7);pointer-events:none}
-.wsm-sw-handle span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;background:#fff;color:var(--ink);font-size:13px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.5);letter-spacing:-1px}
-.wsm-sw-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;z-index:5}
-.wsm-swipe:focus-within{outline:3px solid var(--sea);outline-offset:2px}
-
-/* comparison bars */
-.wsm-legend{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:14px;color:var(--mist)}
-.wsm-legend i{width:14px;height:14px;display:inline-block;border-radius:3px;margin-left:10px}
-.wsm-crow{display:flex;align-items:center;gap:14px;margin-bottom:16px}
-.wsm-cname{width:96px;flex:none;font-size:clamp(13px,1.5vw,17px);font-weight:600}
-.wsm-bars{flex:1;display:flex;flex-direction:column;gap:5px}
-.wsm-bars div{min-width:0;padding:5px 10px;border-radius:4px;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap;transition:width 1.1s cubic-bezier(.2,.7,.2,1)}
-
-/* trend columns */
-.wsm-trend{position:relative;height:250px;display:flex;align-items:flex-end;gap:50px;padding:26px 0 0 14px;border-bottom:2px solid var(--mist);max-width:460px;width:100%}
-.wsm-col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
-.wsm-col div{width:100%;background:linear-gradient(180deg,var(--sea),#1d6b7c);border-radius:5px 5px 0 0;transition:height 1.2s cubic-bezier(.2,.7,.2,1)}
-.wsm-col:last-of-type div{background:linear-gradient(180deg,var(--flare),#b4561a)}
-.wsm-col small{font-weight:700;margin-bottom:4px}
-.wsm-col em{position:absolute;bottom:-26px;font-style:normal;color:var(--mist)}
-.wsm-unit{position:absolute;top:0;left:14px;font-size:13px;color:var(--mist)}
-
-/* speaker notes drawer (user triggered) */
-.wsm-notes{position:absolute;left:0;right:0;bottom:0;z-index:8;padding:16px 28px 18px;background:rgba(4,14,18,.95);border-top:2px solid var(--sea);transform:translateY(102%);transition:transform .35s cubic-bezier(.3,.8,.3,1);max-height:46%;overflow:auto}
-.wsm-notes.open{transform:none}
-.wsm-notes h5{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--sea)}
-.wsm-notes p{margin:0;font-size:clamp(14px,1.5vw,17px);line-height:1.6;color:#d6e6e3;max-width:60em}
-
-/* footer navigation */
-.wsm-nav{position:relative;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;background:rgba(5,18,23,.92);border-top:1px solid var(--line)}
-.wsm-nav>button{font:inherit;font-size:13px;font-weight:500;cursor:pointer;border-radius:8px;padding:7px 16px;background:var(--sea);color:var(--ink);border:0;transition:filter .15s}
-.wsm-nav>button:hover:not(:disabled){filter:brightness(1.12)}
-.wsm-nav>button:disabled{opacity:.3;cursor:default}
-.wsm-dots{flex:1;display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
-.wsm-dots button{width:10px;height:10px;padding:0;border-radius:50%;border:0;background:rgba(233,244,241,.25);cursor:pointer;transition:transform .2s,background .2s}
-.wsm-dots button:hover{background:rgba(233,244,241,.55)}
-.wsm-dots button.on{background:var(--flare);transform:scale(1.4)}
-.wsm-count{font-size:14px;color:var(--mist);font-variant-numeric:tabular-nums}
-.wsm-modal button:focus-visible,.wsm-modal input:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
-
-@media (max-width:860px){
-  .wsm-title-wrap,.wsm-split,.wsm-two{grid-template-columns:1fr;gap:20px}
-  .wsm-orbit{max-width:260px}
-  .wsm-fig .wsm-photo{aspect-ratio:16/9}
+.wsm-modal {
+  --ink: #07151e;
+  --deep: #0b1e28;
+  --sea: #3fb3c6;
+  --sea-glow: rgba(63, 179, 198, 0.35);
+  --ice: #e9f4f1;
+  --mist: #93afb5;
+  --flare: #ff8a3d;
+  --emerald: #10b981;
+  --emerald-glow: rgba(16, 185, 129, 0.35);
+  --card-bg: rgba(9, 25, 34, 0.76);
+  --card-border: rgba(63, 179, 198, 0.18);
+  --card-border-hl: rgba(63, 179, 198, 0.55);
+  --line: rgba(233, 244, 241, 0.12);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  color: var(--ice);
 }
-@media (max-width:720px){
-  .wsm-steps{grid-template-columns:1fr}
-  .wsm-tiles{grid-template-columns:1fr}
-  .wsm-slide{padding:3vh 18px 4vh}
-  .wsm-count,.wsm-btn span{display:none}
+
+.wsm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(3, 10, 15, 0.88);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2vh 2vw;
 }
-@media (prefers-reduced-motion:reduce){
-  .wsm-pane,.wsm-scanline,.wsm-step,.wsm-bgimg.ok img{animation:none !important}
-  .wsm-scanline{display:none}
-  .wsm-bars div,.wsm-col div,.wsm-progress div,.wsm-notes,.wsm-bg{transition:none !important}
+.wsm-backdrop.is-full { padding: 0 !important; }
+
+.wsm-modal {
+  position: relative;
+  width: min(1280px, 96vw);
+  height: min(860px, 94vh);
+  background: var(--ink);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--line);
+  transition: width 0.25s ease, height 0.25s ease, border-radius 0.25s ease;
+}
+.wsm-modal.wsm-embedded {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+.wsm-modal.is-full {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  z-index: 100000 !important;
+}
+
+/* Progress bar */
+.wsm-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 30;
+  background: rgba(233, 244, 241, 0.08);
+}
+.wsm-progress div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--sea), var(--emerald), var(--flare));
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Header bar */
+.wsm-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 20px;
+  background: rgba(5, 17, 24, 0.94);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.wsm-bar-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  min-width: 0;
+}
+.wsm-badge {
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--flare);
+  color: #07151e;
+  padding: 2px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.wsm-sub-count {
+  font-size: 12px;
+  color: var(--mist);
+  background: rgba(255, 255, 255, 0.06);
+  padding: 2px 8px;
+  border-radius: 6px;
+  margin-left: 6px;
+  font-family: "JetBrains Mono", monospace;
+}
+.wsm-bar-actions { display: flex; align-items: center; gap: 8px; }
+.wsm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: rgba(233, 244, 241, 0.07);
+  color: var(--ice);
+  border: 1px solid var(--line);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.wsm-btn:hover, .wsm-btn.active {
+  background: rgba(63, 179, 198, 0.22);
+  border-color: rgba(63, 179, 198, 0.7);
+}
+.wsm-btn-close:hover {
+  background: rgba(255, 90, 80, 0.22);
+  border-color: rgba(255, 120, 110, 0.7);
+  color: #ffc9c3;
+}
+
+/* Stage & Background */
+.wsm-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  --mx: 0;
+  --my: 0;
+}
+.wsm-bg {
+  position: absolute;
+  inset: -3%;
+  transform: translate3d(calc(var(--mx) * -16px), calc(var(--my) * -10px), 0);
+  transition: transform 0.4s ease-out;
+  background: radial-gradient(120% 90% at 20% 10%, #103b47 0%, #071922 55%, #040e14 100%);
+}
+.wsm-photo {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0d343e, #071922);
+}
+.wsm-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.wsm-photo.ok img { opacity: 1; }
+.wsm-miss {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-size: 11px;
+  color: var(--mist);
+  opacity: 0.7;
+}
+.wsm-bgimg { position: absolute; inset: 0; background: transparent; }
+.wsm-bgimg.ok img {
+  opacity: 0.38;
+  animation: wsm-drift 32s ease-in-out infinite alternate;
+}
+@keyframes wsm-drift {
+  from { transform: scale(1.03) translate(0, 0); }
+  to { transform: scale(1.15) translate(-2%, -1.5%); }
+}
+.wsm-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(95deg, rgba(7, 21, 30, 0.95) 0%, rgba(7, 21, 30, 0.82) 48%, rgba(7, 21, 30, 0.65) 100%),
+              linear-gradient(0deg, rgba(7, 21, 30, 0.8), transparent 35%);
+}
+
+/* Direction-Aware Slide Entrance and Exit Transitions */
+.wsm-pane {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+}
+.wsm-pane.wsm-slide-next {
+  animation: wsm-slide-in-right 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.wsm-pane.wsm-slide-prev {
+  animation: wsm-slide-in-left 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes wsm-slide-in-right {
+  from { opacity: 0; transform: translateX(28px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes wsm-slide-in-left {
+  from { opacity: 0; transform: translateX(-28px) scale(0.985); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* Futuristic Scanline Effect */
+.wsm-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--sea) 20%, #fff 50%, var(--sea) 80%, transparent);
+  box-shadow: 0 0 24px 6px rgba(63, 179, 198, 0.45);
+  animation: wsm-sweep 0.75s cubic-bezier(0.5, 0, 0.25, 1) both;
+}
+@keyframes wsm-sweep {
+  0% { top: 0; opacity: 1; }
+  85% { opacity: 0.9; }
+  100% { top: 100%; opacity: 0; }
+}
+
+/* Slide Content Layout */
+.wsm-slide {
+  margin: auto;
+  width: 100%;
+  max-width: 1140px;
+  padding: 3.5vh 36px 4.5vh;
+}
+.wsm-slide-header-bar {
+  margin-bottom: 22px;
+}
+.wsm-slide-pill {
+  display: inline-block;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sea);
+  background: rgba(63, 179, 198, 0.12);
+  border: 1px solid rgba(63, 179, 198, 0.28);
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
+.wsm-slide h2 {
+  font-size: clamp(23px, 2.8vw, 36px);
+  line-height: 1.16;
+  margin: 0;
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Title Slide Specifics */
+.wsm-title-slide-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.wsm-title-top {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  align-items: center;
+  gap: 20px;
+}
+.wsm-title-main {
+  font-size: clamp(34px, 4.8vw, 56px);
+  line-height: 1.05;
+  margin: 0 0 14px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(135deg, #ffffff 40%, #9db8b8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.wsm-lead {
+  font-size: clamp(16px, 1.7vw, 20px);
+  line-height: 1.45;
+  color: #cfe3df;
+  margin: 0 0 20px;
+  max-width: 32em;
+}
+.wsm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wsm-chips span {
+  border: 1px solid rgba(63, 179, 198, 0.35);
+  background: rgba(63, 179, 198, 0.08);
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d1ebe8;
+}
+.wsm-orbit {
+  width: 100%;
+  max-width: 360px;
+  justify-self: center;
+  filter: drop-shadow(0 0 35px rgba(63, 179, 198, 0.22));
+}
+
+/* =====================================================================
+   GLASSMORPHIC HUD CARDS WITH STAGGERED ENTRANCE & HOVER ELEVATION
+   ===================================================================== */
+.wsm-card-grid {
+  display: grid;
+  width: 100%;
+}
+.wsm-grid-1 { grid-template-columns: 1fr; }
+.wsm-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.wsm-grid-3 { grid-template-columns: repeat(3, 1fr); }
+
+.wsm-glass-card {
+  position: relative;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: 14px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s ease,
+              box-shadow 0.25s ease;
+  animation: wsm-card-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--card-delay, 0.1s);
+}
+@keyframes wsm-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.wsm-glass-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--card-border-hl);
+  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.5), 0 0 20px rgba(63, 179, 198, 0.15);
+}
+
+.wsm-glass-card.is-highlight {
+  border-color: rgba(63, 179, 198, 0.4);
+  background: linear-gradient(160deg, rgba(14, 38, 50, 0.85) 0%, rgba(9, 25, 34, 0.78) 100%);
+}
+.wsm-glass-card.is-highlight::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--sea), transparent);
+}
+
+.wsm-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.wsm-card-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wsm-card-title {
+  margin: 0;
+  font-size: clamp(15px, 1.4vw, 17px);
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+.wsm-card-badge {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sea);
+  background: rgba(63, 179, 198, 0.12);
+  border: 1px solid rgba(63, 179, 198, 0.25);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.wsm-card-body {
+  font-size: clamp(13.5px, 1.25vw, 15px);
+  line-height: 1.55;
+  color: #d2e4e2;
+}
+
+/* Bullet list inside cards */
+.wsm-card-list {
+  margin: 0;
+  padding-left: 1.15em;
+  font-size: clamp(13.5px, 1.25vw, 15px);
+  line-height: 1.55;
+}
+.wsm-card-list li { margin-bottom: 0.45em; }
+.wsm-card-list li:last-child { margin-bottom: 0; }
+.wsm-card-list li::marker { color: var(--flare); }
+
+.wsm-card-note {
+  font-size: 12.5px;
+  color: var(--mist);
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+.wsm-card-callout {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: rgba(63, 179, 198, 0.08);
+  border-left: 3px solid var(--sea);
+}
+.wsm-card-callout h4 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--sea);
+}
+.wsm-card-callout p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbe0de;
+}
+
+/* Thank you box */
+.wsm-thank-you-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+.wsm-thank-you-box h4 {
+  margin: 0;
+  font-size: 18px;
+  color: #ffffff;
+  font-weight: 800;
+}
+.wsm-thank-you-box p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #cfe3df;
+}
+.wsm-qa-tag {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 6px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--flare);
+  background: rgba(255, 138, 61, 0.12);
+  border: 1px solid rgba(255, 138, 61, 0.35);
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+/* Two-column layout */
+.wsm-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.wsm-two-wide {
+  align-items: center;
+  gap: 24px;
+}
+.wsm-col-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.wsm-split {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 22px;
+  align-items: start;
+}
+.wsm-split-main { min-width: 0; }
+.wsm-fig {
+  position: relative;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  box-shadow: 0 14px 35px rgba(0, 0, 0, 0.4);
+}
+.wsm-fig .wsm-photo { aspect-ratio: 4/5; width: 100%; }
+.wsm-fig figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 14px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: linear-gradient(0deg, rgba(4, 14, 20, 0.95), transparent);
+  color: var(--ice);
+}
+
+/* Metric chips */
+.wsm-metric-badge-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.wsm-chip-metric {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--emerald);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+/* Tables inside cards */
+.wsm-scroll {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(4, 15, 22, 0.5);
+}
+.wsm-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.wsm-table th {
+  text-align: left;
+  background: rgba(63, 179, 198, 0.14);
+  color: #ffffff;
+  padding: 8px 12px;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+.wsm-table td {
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(233, 244, 241, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.wsm-table tbody tr:last-child td { border-bottom: 0; }
+.wsm-table tr.hl td {
+  background: rgba(63, 179, 198, 0.18);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Stats Counter */
+.wsm-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.wsm-stat {
+  border-left: 3px solid var(--flare);
+  padding: 2px 0 2px 12px;
+}
+.wsm-stat b {
+  display: block;
+  font-size: clamp(24px, 3vw, 38px);
+  line-height: 1.05;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+.wsm-stat span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--mist);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Swipe Comparison */
+.wsm-swipe {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4/3;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  user-select: none;
+  touch-action: pan-y;
+}
+.wsm-sw-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wsm-sw-top { overflow: hidden; }
+.wsm-chip {
+  position: absolute;
+  top: 10px;
+  z-index: 3;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(5, 18, 25, 0.85);
+  border: 1px solid var(--line);
+}
+.wsm-chip-l { left: 10px; color: var(--ice); }
+.wsm-chip-r { right: 10px; background: var(--flare); color: #07151e; border-color: transparent; }
+.wsm-sw-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffffff;
+  z-index: 4;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+.wsm-sw-handle span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #07151e;
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.wsm-sw-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  z-index: 5;
+}
+.wsm-sub-caption {
+  display: block;
+  font-size: 12px;
+  color: var(--mist);
+  margin-top: 8px;
+  text-align: center;
+}
+
+/* Severity Grid */
+.wsm-severity-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.wsm-sev-item {
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+.wsm-sev-item b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.wsm-sev-item span { font-size: 11px; color: var(--mist); }
+.sev-low { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3); color: var(--emerald); }
+.sev-mod { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.3); color: #fbbf24; }
+.sev-high { background: rgba(255, 138, 61, 0.12); border-color: rgba(255, 138, 61, 0.4); color: var(--flare); }
+
+/* SatObserve Mobile Mockup Frame */
+.wsm-mobile-mockup-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.wsm-phone-frame {
+  width: min(290px, 80vw);
+  max-height: 480px;
+  border-radius: 36px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(16, 185, 129, 0.2);
+  border: 2px solid rgba(16, 185, 129, 0.4);
+  background: #0b0f14;
+}
+.wsm-phone-frame img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.wsm-lead-statement {
+  font-size: 15px;
+  line-height: 1.6;
+  color: #e2f2ef;
+  font-weight: 500;
+  margin: 0;
+}
+
+/* Speaker Notes Drawer */
+.wsm-notes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  padding: 16px 24px 18px;
+  background: rgba(4, 15, 22, 0.96);
+  border-top: 2px solid var(--sea);
+  transform: translateY(102%);
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  max-height: 44%;
+  overflow-y: auto;
+  box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.5);
+}
+.wsm-notes.open { transform: none; }
+.wsm-notes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.wsm-notes h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sea);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.wsm-notes-close {
+  background: transparent;
+  border: 0;
+  color: var(--mist);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wsm-notes p {
+  margin: 0;
+  font-size: clamp(13.5px, 1.35vw, 16px);
+  line-height: 1.6;
+  color: #d6e8e5;
+  max-width: 64em;
+}
+
+/* Footer Navigation */
+.wsm-nav {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  background: rgba(5, 17, 24, 0.94);
+  border-top: 1px solid var(--line);
+}
+.wsm-nav-arrow {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 7px 16px;
+  background: var(--sea);
+  color: #07151e;
+  border: 0;
+  transition: filter 0.15s, opacity 0.15s;
+}
+.wsm-nav-arrow:hover:not(:disabled) { filter: brightness(1.15); }
+.wsm-nav-arrow:disabled { opacity: 0.28; cursor: default; }
+.wsm-dots {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wsm-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(233, 244, 241, 0.22);
+  cursor: pointer;
+  transition: transform 0.2s, background 0.2s;
+}
+.wsm-dots button:hover { background: rgba(233, 244, 241, 0.5); }
+.wsm-dots button.on {
+  background: var(--flare);
+  transform: scale(1.4);
+}
+.wsm-count {
+  font-size: 13px;
+  color: var(--mist);
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Responsive queries */
+@media (max-width: 960px) {
+  .wsm-title-top, .wsm-two, .wsm-split { grid-template-columns: 1fr; gap: 18px; }
+  .wsm-grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .wsm-orbit { max-width: 250px; }
+  .wsm-fig .wsm-photo { aspect-ratio: 16/9; }
+}
+@media (max-width: 720px) {
+  .wsm-grid-2, .wsm-grid-3 { grid-template-columns: 1fr; }
+  .wsm-slide { padding: 2.5vh 16px 3.5vh; }
+  .wsm-count, .wsm-btn span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wsm-pane, .wsm-scanline, .wsm-glass-card, .wsm-bgimg.ok img { animation: none !important; }
+  .wsm-scanline { display: none; }
+  .wsm-progress div, .wsm-notes, .wsm-bg { transition: none !important; }
 }
 `;

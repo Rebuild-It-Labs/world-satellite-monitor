@@ -6,6 +6,11 @@ import CountryBorders from './globe/CountryBorders.jsx';
 import PulsarMarker from './globe/PulsarMarker.jsx';
 import SatelliteConstellation from './globe/SatelliteConstellation.jsx';
 import MaritimeLayer from './globe/MaritimeLayer.jsx';
+import IssOrbitLayer from './globe/IssOrbitLayer.jsx';
+import AviationLayer from './globe/AviationLayer.jsx';
+import SeismicLayer from './globe/SeismicLayer.jsx';
+import HazardsLayer from './globe/HazardsLayer.jsx';
+import BankingMarketsLayer from './globe/BankingMarketsLayer.jsx';
 import CameraRig from './globe/CameraRig.jsx';
 import { useGeoData } from '../hooks/useGeoData.js';
 import { WORLD_CENTER, latLngToVec3 } from '../lib/geo.js';
@@ -31,6 +36,17 @@ export default function InteractiveGlobe({
   showPorts = true,
   showShips = true,
   isLiveAis = true,
+  showIss = true,
+  issData = null,
+  showAviation = true,
+  flightsData = null,
+  showSeismic = true,
+  seismicData = null,
+  emscData = null,
+  showHazards = true,
+  hazardsData = null,
+  showBanking = false,
+  bankingData = null,
   lowDataMode = false,
   onSelectVessel,
   onSelectLandpoint,
@@ -125,6 +141,21 @@ export default function InteractiveGlobe({
         hoverId={hoverSatId}
         setHoverId={setHoverSatId}
       />
+
+      {/* Real-time ISS Orbit & Station Tracker */}
+      <IssOrbitLayer issData={issData} visible={showIss} />
+
+      {/* Real-time Aviation & Flight Corridors */}
+      <AviationLayer flightsData={flightsData} visible={showAviation} />
+
+      {/* Global Seismic & Earthquake Hazards */}
+      <SeismicLayer usgsData={seismicData} emscData={emscData} visible={showSeismic} />
+
+      {/* NASA EONET Active Natural Hazards */}
+      <HazardsLayer eonetData={hazardsData} visible={showHazards} />
+
+      {/* Global Private Banking Capitals & Wealth Vaults (Money Heist) */}
+      <BankingMarketsLayer bankingData={bankingData} visible={showBanking} />
 
       <OrbitControls
         makeDefault

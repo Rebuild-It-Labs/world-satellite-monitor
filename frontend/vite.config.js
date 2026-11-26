@@ -21,5 +21,23 @@ export default defineConfig({
       },
     },
   },
-  server: { host: true, port: 5173 },
+  server: {
+    host: true,
+    port: 5173,
+    proxy: {
+      '/api/proxy/opensky': {
+        target: 'https://opensky-network.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/proxy\/opensky/, '/api/states/all'),
+        headers: {
+          'User-Agent': 'WorldSatelliteMonitor/1.0',
+        },
+      },
+      '/api/proxy/gdelt': {
+        target: 'https://api.gdeltproject.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/proxy\/gdelt/, '/api/v2/doc/doc'),
+      },
+    },
+  },
 });
