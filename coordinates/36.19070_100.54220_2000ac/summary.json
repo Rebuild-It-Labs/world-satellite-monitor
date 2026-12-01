@@ -1,0 +1,132 @@
+{
+  "key": "36.19070_100.54220_2000ac",
+  "lat": 36.1907,
+  "lon": 100.5422,
+  "acres": 2000.0,
+  "images": {
+    "10y": "10y_2016-12-07.png",
+    "5y": "5y_2021-12-01.png",
+    "now": "now_2026-11-30.png"
+  },
+  "land_cover_pct": {
+    "10y": {
+      "Background": 30.62,
+      "Building": 1.58,
+      "Road": 0.57,
+      "Water": 48.22,
+      "Barren": 13.88,
+      "Forest": 0.0,
+      "Agriculture": 5.13
+    },
+    "5y": {
+      "Background": 38.49,
+      "Building": 0.51,
+      "Road": 0.65,
+      "Water": 22.7,
+      "Barren": 36.46,
+      "Forest": 0.0,
+      "Agriculture": 1.18
+    },
+    "now": {
+      "Background": 39.22,
+      "Building": 1.71,
+      "Road": 0.74,
+      "Water": 13.26,
+      "Barren": 40.59,
+      "Forest": 0.0,
+      "Agriculture": 4.49
+    }
+  },
+  "mean_confidence": {
+    "10y": 0.577,
+    "5y": 0.58,
+    "now": 0.595
+  },
+  "changes": {
+    "10y_to_5y": {
+      "changed_pct": 21.202,
+      "forest_loss_pct": 0.0,
+      "forest_gain_pct": 0.0,
+      "top_transitions": [
+        [
+          "Water -> Background",
+          8.552
+        ],
+        [
+          "Water -> Barren",
+          5.565
+        ],
+        [
+          "Background -> Barren",
+          4.542
+        ],
+        [
+          "Agriculture -> Background",
+          0.722
+        ],
+        [
+          "Agriculture -> Barren",
+          0.688
+        ]
+      ],
+      "severity": "Severe Change"
+    },
+    "10y_to_now": {
+      "changed_pct": 25.313,
+      "forest_loss_pct": 0.0,
+      "forest_gain_pct": 0.0,
+      "top_transitions": [
+        [
+          "Water -> Background",
+          11.319
+        ],
+        [
+          "Water -> Barren",
+          6.653
+        ],
+        [
+          "Background -> Barren",
+          4.162
+        ],
+        [
+          "Barren -> Agriculture",
+          0.593
+        ],
+        [
+          "Background -> Building",
+          0.523
+        ]
+      ],
+      "severity": "Severe Change"
+    },
+    "5y_to_now": {
+      "changed_pct": 13.208,
+      "forest_loss_pct": 0.0,
+      "forest_gain_pct": 0.0,
+      "top_transitions": [
+        [
+          "Barren -> Background",
+          6.122
+        ],
+        [
+          "Background -> Barren",
+          3.249
+        ],
+        [
+          "Water -> Barren",
+          1.174
+        ],
+        [
+          "Background -> Building",
+          0.712
+        ],
+        [
+          "Barren -> Agriculture",
+          0.562
+        ]
+      ],
+      "severity": "Moderate Change"
+    }
+  },
+  "note": "Super-resolved imagery is AI-inferred; the land-cover model was trained on 0.3 m aerial imagery (LoveDA), so percentages are rough estimates."
+}

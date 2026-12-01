@@ -6,7 +6,7 @@
   "images": {
     "10y": "10y_2016-11-04.png",
     "5y": "5y_2021-11-03.png",
-    "now": "now_2026-11-07.png"
+    "now": "now_2026-11-27.png"
   },
   "land_cover_pct": {
     "10y": {
@@ -28,19 +28,19 @@
       "Agriculture": 6.4
     },
     "now": {
-      "Background": 83.19,
-      "Building": 4.41,
+      "Background": 78.93,
+      "Building": 0.19,
       "Road": 0.0,
-      "Water": 0.07,
-      "Barren": 5.94,
-      "Forest": 0.68,
-      "Agriculture": 5.71
+      "Water": 0.0,
+      "Barren": 20.64,
+      "Forest": 0.25,
+      "Agriculture": 0.0
     }
   },
   "mean_confidence": {
     "10y": 0.784,
     "5y": 0.825,
-    "now": 0.826
+    "now": 0.815
   },
   "changes": {
     "10y_to_5y": {
@@ -72,57 +72,57 @@
       "severity": "Severe Change"
     },
     "10y_to_now": {
-      "changed_pct": 18.281,
+      "changed_pct": 28.463,
       "forest_loss_pct": 0.0,
-      "forest_gain_pct": 0.651,
+      "forest_gain_pct": 0.191,
       "top_transitions": [
         [
           "Barren -> Background",
-          8.016
-        ],
-        [
-          "Background -> Building",
-          3.588
-        ],
-        [
-          "Agriculture -> Background",
-          3.028
+          10.896
         ],
         [
           "Background -> Barren",
-          1.421
+          10.139
         ],
         [
-          "Background -> Agriculture",
-          1.197
+          "Agriculture -> Barren",
+          5.228
+        ],
+        [
+          "Agriculture -> Background",
+          1.703
+        ],
+        [
+          "Background -> Forest",
+          0.191
         ]
       ],
       "severity": "Severe Change"
     },
     "5y_to_now": {
-      "changed_pct": 15.301,
-      "forest_loss_pct": 0.268,
-      "forest_gain_pct": 0.572,
+      "changed_pct": 24.124,
+      "forest_loss_pct": 0.247,
+      "forest_gain_pct": 0.159,
       "top_transitions": [
         [
           "Background -> Barren",
-          4.151
-        ],
-        [
-          "Background -> Building",
-          2.553
-        ],
-        [
-          "Agriculture -> Background",
-          2.439
+          14.197
         ],
         [
           "Building -> Background",
-          2.265
+          3.539
         ],
         [
-          "Background -> Agriculture",
-          1.703
+          "Agriculture -> Background",
+          3.262
+        ],
+        [
+          "Agriculture -> Barren",
+          1.89
+        ],
+        [
+          "Barren -> Background",
+          0.63
         ]
       ],
       "severity": "Severe Change"
