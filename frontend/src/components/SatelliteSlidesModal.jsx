@@ -262,8 +262,8 @@ const Orbit = () => (
     <defs>
       <radialGradient id="wsm-globe-glow" cx="35%" cy="30%" r="85%">
         <stop offset="0%" stopColor="#48d1cc" />
-        <stop offset=".45%" stopColor="#125d70" />
-        <stop offset="1%" stopColor="#04141c" />
+        <stop offset="45%" stopColor="#125d70" />
+        <stop offset="100%" stopColor="#04141c" />
       </radialGradient>
       <clipPath id="wsm-globe-clip">
         <circle cx="200" cy="200" r="102" />
@@ -272,11 +272,12 @@ const Orbit = () => (
       <path id="wsm-orbit-path-2" d="M48,200 a152,48 0 1,0 304,0 a152,48 0 1,0 -304,0" />
     </defs>
     <circle cx="200" cy="200" r="102" fill="url(#wsm-globe-glow)" />
+    <circle cx="200" cy="200" r="102" fill="none" stroke="#48d1cc" strokeOpacity=".55" strokeWidth="1.5" />
     <g
       clipPath="url(#wsm-globe-clip)"
       fill="none"
       stroke="#e9f4f1"
-      strokeOpacity=".2"
+      strokeOpacity=".32"
       strokeWidth="1"
     >
       <ellipse cx="200" cy="200" rx="102" ry="30" />
@@ -394,28 +395,22 @@ const slides = [
       <CardGrid cols={1} gap="14px">
         <GlassCard
           title="The Mixed-Pixel Dilemma"
-          badge="10 m Ground Bottleneck"
+          badge="10 m Bottleneck"
           delay={0.1}
           hl={true}
         >
-          <Bullets
-            items={[
-              "Native 10 m pixels average 100 m² of ground: narrow haul roads (<6 m), building footprints, and selective logging vanish into mixed surrounding pixels.",
-              "Traditional bicubic upsampling only interpolates blurred boundary transitions without recovering geometric structures.",
-            ]}
-          />
+          <p>
+            Native 10 m pixels blend 100 m² of terrain, hiding narrow roads (&lt;6 m) and building footprints. Bicubic upsampling blurs edges without restoring geometry.
+          </p>
         </GlassCard>
         <GlassCard
-          title="Severe Environmental Variance"
-          badge="Atmospheric Contamination"
+          title="Environmental Variance"
+          badge="Cloud & Seasonality"
           delay={0.2}
         >
-          <Bullets
-            items={[
-              "Persistent monsoon cloud cover and shadow artifacts corrupt raw spectral reflectance across equatorial biomes.",
-              "Seasonal crop phenology causes massive false change in simple bi-temporal subtraction.",
-            ]}
-          />
+          <p>
+            Equatorial cloud cover and seasonal crop cycles create severe false positives in naive bi-temporal image subtraction.
+          </p>
         </GlassCard>
       </CardGrid>
     ),
@@ -470,13 +465,9 @@ const slides = [
             delay={0.1}
             hl={true}
           >
-            <Bullets
-              items={[
-                "Conditioned Diffusion: Denoises in a compact latent space conditioned on Sentinel-2 multispectral bands (B2, B3, B4, B8).",
-                "Structure without Hallucination: Reconstructs genuine geometric edges instead of the ungrounded textures produced by ESRGAN.",
-                "Seamless Tiling: Processes large regional targets in 96x96 px core tiles with 16 px overlaps, eliminating boundary seams.",
-              ]}
-            />
+            <p>
+              Conditioned on Sentinel-2 bands (B2–B4, B8), OpenSR LDSR reconstructs real 2.5 m geometry in 96×96 core tiles without GAN hallucinations or seam artifacts.
+            </p>
           </GlassCard>
           <GlassCard
             title="Downstream Segmentation Impact"
@@ -527,13 +518,9 @@ const slides = [
             delay={0.1}
             hl={true}
           >
-            <Bullets
-              items={[
-                "7x7 Large Kernel Convolutions: Expands receptive field to match Vision Transformers without quadratic compute costs.",
-                "Inverted Bottlenecks & LayerNorm: Stabilizes deep gradient flow and extracts multi-scale spatial representations.",
-                "FPN Feature Merging: Fuses deep semantic stages [96, 192, 384, 768] with shallow high-resolution boundary maps.",
-              ]}
-            />
+            <p>
+              7×7 large-kernel convolutions and inverted bottlenecks match transformer receptive fields at a fraction of the compute, fused via FPN across [96, 192, 384, 768] channels.
+            </p>
           </GlassCard>
           <GlassCard
             title="Dual-Loss Class Balancing"
@@ -581,18 +568,14 @@ const slides = [
       <div className="wsm-two">
         <div className="wsm-col-cards">
           <GlassCard
-            title="Why Nadir Rotational Symmetry Matters"
+            title="Nadir Rotational Symmetry"
             badge="Dihedral D4 Group"
             delay={0.1}
             hl={true}
           >
-            <Bullets
-              items={[
-                "Satellite observations have no natural 'up' or 'down' orientation: a parcel viewed at 90° or mirrored is physically identical.",
-                "8-View Dihedral Augmentation: Evaluates 4 rotations (0°, 90°, 180°, 270°) combined with horizontal flipping.",
-                "Ensemble Averaging: 5 independent cross-validation models x 8 dihedral views = 40 calibrated predictions per pixel.",
-              ]}
-            />
+            <p>
+              Evaluating 4 rotations and horizontal flips across 5 cross-validation folds yields 40 calibrated predictions per pixel with zero orientation bias.
+            </p>
           </GlassCard>
           <GlassCard
             title="Inference Latency on Pareto Frontier"
@@ -646,13 +629,9 @@ const slides = [
             delay={0.1}
             hl={true}
           >
-            <Bullets
-              items={[
-                "Change is registered if and only if: Classes disagree AND both dates exhibit >= 50% model confidence.",
-                "Eliminates phenology noise: Prevents seasonal dry vegetation from falsely triggering as permanent deforestation.",
-                "7x7 Markov Transition Tensor: Quantifies exact directional trajectories (e.g., Water to Barren 7.04%, Water to Built-up 21.54%).",
-              ]}
-            />
+            <p>
+              Change is confirmed only when classes disagree and both dates exceed 50% certainty, suppressing seasonal noise while tracking 7×7 Markov transitions.
+            </p>
           </GlassCard>
           <GlassCard title="Automated Severity Classification" badge="Decision Matrix" delay={0.2}>
             <div className="wsm-severity-grid">
@@ -689,31 +668,23 @@ const slides = [
     render: () => (
       <CardGrid cols={2} gap="16px">
         <GlassCard
-          title="Scheduled Cloud Execution Engine"
+          title="Scheduled Cloud Execution"
           badge="Kaggle Cron + GEE"
           delay={0.1}
           hl={true}
         >
-          <Bullets
-            items={[
-              "Autonomous Sentinel-2 Harvesting: Weekly cron jobs query Google Earth Engine for cloud-free passes over registered coordinate plots.",
-              "Remote Kernel Dispatch: Executes 4x LDSR and 5-fold ConvNeXt-FPN inference in scalable cloud GPU environments.",
-              "Zero Manual Intervention: From raw orbital telemetry to published segmentation without human intervention.",
-            ]}
-          />
+          <p>
+            Weekly Kaggle cron jobs harvest cloud-free Sentinel-2 passes via Google Earth Engine and run 4× LDSR + ConvNeXt-FPN inference automatically.
+          </p>
         </GlassCard>
         <GlassCard
-          title="Artifact Serialization & GitHub CI"
+          title="Artifact Serialization & Sync"
           badge="Multi-Client Sync"
           delay={0.2}
         >
-          <Bullets
-            items={[
-              "Structured Output Pipeline: Automatically writes summary.json, manifest.json, GeoTIFF rasters, and change heatmaps.",
-              "Instant Cloud Repository Sync: Directly serializes results to GitHub and CDN endpoints with cache-busting timestamps.",
-              "Automatic Consumer Refresh: The WebGL 3D Globe and Flutter companion app instantly update upon new pipeline runs.",
-            ]}
-          />
+          <p>
+            Outputs structured summary manifests, GeoTIFFs, and heatmaps directly to GitHub Pages, refreshing the 3D globe and mobile client.
+          </p>
         </GlassCard>
         <GlassCard
           title="On-Demand Coordinate Dispatch"
@@ -767,14 +738,9 @@ const slides = [
             badge="Field Ready"
             delay={0.2}
           >
-            <Bullets
-              items={[
-                "Multi-Temporal DateSlide: Smooth interactive slider between 5-year and 10-year baselines with cloud clearance badges.",
-                "Instant Mode Switcher: Toggle seamlessly between 'Enhanced 4x (OpenSR)' and 'Original (10 m)' to inspect fine detail in the field.",
-                "Full-Resolution Zoom Modal: Pinch-to-zoom multi-spectral viewer with high-DPI caching for rapid offline inspection.",
-                "On-Demand Pipeline Trigger: Mobile interface to trigger and monitor Kaggle kernel execution status (QUEUED, RUNNING, COMPLETE).",
-              ]}
-            />
+            <p>
+              Features an interactive 5Y/10Y DateSlide comparison, instant 10 m vs. 2.5 m toggle, pinch-to-zoom offline viewer, and live Kaggle pipeline status tracking.
+            </p>
           </GlassCard>
         </div>
       </div>
@@ -798,14 +764,9 @@ const slides = [
             delay={0.1}
             hl={true}
           >
-            <Bullets
-              items={[
-                "Sub-Meter Detail from 10 m Constellations: 4x generative diffusion restores linear infrastructure and forest boundaries.",
-                "Rigorous 7-Class Segmentation: 80.7% pixel accuracy and 80.4% mF1 validated across diverse biomes.",
-                "Confidence-Gated Noise Elimination: Rejects seasonal phenology and sensor jitter to detect true environmental change.",
-                "End-to-End Autonomous Operation: Continuous cloud pipeline powering both a 3D WebGL dashboard and the SatObserve Flutter app.",
-              ]}
-            />
+            <p>
+              Restores sub-2.5 m infrastructure detail from free 10 m constellations, achieving 80.7% pixel accuracy and 80.4% mF1 across diverse global biomes.
+            </p>
           </GlassCard>
           <GlassCard
             title="Real-Time Performance"
@@ -852,48 +813,36 @@ const slides = [
           delay={0.1}
           hl={true}
         >
-          <Bullets
-            items={[
-              "Synthetic Aperture Radar Penetration: Fusing Sentinel-1 SAR interferometry with Sentinel-2 optical imagery to penetrate heavy tropical cloud cover and persistent monsoon haze.",
-              "Dual-Polarization (VV/VH): Backscatter ratios differentiate wet soil, standing water, and vertical canopy structure irrespective of cloud conditions.",
-            ]}
-          />
+          <p>
+            Fusing Sentinel-1 SAR interferometry (VV/VH backscatter) with optical imagery penetrates tropical monsoon cloud cover to detect canopy and water shifts.
+          </p>
         </GlassCard>
         <GlassCard
           title="Earth Foundation Models"
           badge="Zero-Shot Transfer"
           delay={0.2}
         >
-          <Bullets
-            items={[
-              "Geospatial Foundation Backbones: Adapting pre-trained Earth observation models (e.g., NASA/IBM Prithvi, SatMAE, Clay) for zero-shot domain adaptation across biomes.",
-              "Mitigates dataset-specific domain gaps between high-altitude aerial training sets and orbital sensor acquisitions.",
-            ]}
-          />
+          <p>
+            Adapting pre-trained geospatial backbones (Prithvi, SatMAE, Clay) enables zero-shot domain transfer across new biomes without retraining.
+          </p>
         </GlassCard>
         <GlassCard
           title="Edge & On-Orbit Inference"
           badge="CubeSat Deployment"
           delay={0.3}
         >
-          <Bullets
-            items={[
-              "Quantization Optimization: INT8 tensor quantization and pruning for low-power edge accelerators on CubeSats.",
-              "Enables on-satellite change filtering, downlinking prioritized diagnostic alerts rather than terabytes of raw multispectral imagery.",
-            ]}
-          />
+          <p>
+            INT8 quantization and pruning target CubeSat edge accelerators to filter changes on-orbit and downlink prioritized alerts instead of raw imagery.
+          </p>
         </GlassCard>
         <GlassCard
           title="Pan-Tropical Scaling"
           badge="Planetary Scale"
           delay={0.4}
         >
-          <Bullets
-            items={[
-              "Continuous Frontier Monitoring: Expanding from localized coordinate bounds to continuous automated boundaries across the Amazon, Congo Basin, and Sundaland.",
-              "API Integration: Standardized webhooks feeding real-time deforestation alerts directly into GIS platforms and international conservation databases.",
-            ]}
-          />
+          <p>
+            Expands automated monitoring across the Amazon, Congo Basin, and Sundaland with standardized webhooks for conservation GIS platforms.
+          </p>
         </GlassCard>
       </CardGrid>
     ),
@@ -1622,11 +1571,12 @@ const css = `
   margin-bottom: 8px;
 }
 .wsm-slide h2 {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(23px, 2.8vw, 36px);
   line-height: 1.16;
   margin: 0;
   color: #ffffff;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -1643,10 +1593,11 @@ const css = `
   gap: 20px;
 }
 .wsm-title-main {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(34px, 4.8vw, 56px);
   line-height: 1.05;
   margin: 0 0 14px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.03em;
   background: linear-gradient(135deg, #ffffff 40%, #9db8b8 100%);
   -webkit-background-clip: text;
@@ -1749,6 +1700,7 @@ const css = `
 }
 .wsm-card-title {
   margin: 0;
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
   font-size: clamp(15px, 1.4vw, 17px);
   font-weight: 700;
   color: #ffffff;

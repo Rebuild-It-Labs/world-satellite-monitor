@@ -4,11 +4,12 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { isSurfacePointVisible } from '../../lib/occlusion.js';
+import FeedIcon from '../ui/FeedIcon.jsx';
 
 const GOLD_COLOR = '#f5b800';
 const VAULT_COLOR = '#d91424';
 
-function BankNodeMarker({ bank, hovered, onHover }) {
+function BankNodeMarker({ bank, hovered, onHover, onSelect, markerKey }) {
   const meshRef = useRef();
   const ringRef = useRef();
   const isVisRef = useRef(true);
@@ -28,6 +29,34 @@ function BankNodeMarker({ bank, hovered, onHover }) {
     ringRef.current.scale.set(pulse, pulse, 1);
   });
 
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    onSelect?.({
+      kind: 'banking',
+      id: `bank-${bank.rank}`,
+      resourceId: 'finance_banking',
+      title: bank.name,
+      subtitle: `Rank #${bank.rank} Global Private Bank • ${bank.hq}`,
+      icon: 'landmark',
+      color: GOLD_COLOR,
+      badge: `RANK #${bank.rank}`,
+      lat: bank.lat,
+      lng: bank.lng,
+      metrics: [
+        { label: 'ASSETS UNDER MGMT', value: `$${bank.aumBillion}B`, highlight: true },
+        { label: 'TIER', value: bank.tier || 'TIER 1' },
+        { label: 'HEADQUARTERS', value: bank.hq || 'Global' },
+        { label: 'VAULT STATUS', value: bank.vaultStatus || 'SECURED' },
+        { label: 'LIQUIDITY', value: bank.liquidity || 'HIGH' },
+      ],
+      description: `Global private banking capital hub ranked #${bank.rank} by Assets Under Management.`,
+      links: [
+        { label: 'Institution Profile Search', url: `https://www.google.com/search?q=${encodeURIComponent(bank.name + ' private banking AUM')}`, description: 'Financial reports and institutional filings' },
+        { label: 'BIS Global Liquidity Indicators', url: 'https://www.bis.org/statistics/gli.htm', description: 'Bank for International Settlements liquidity telemetry' },
+      ],
+    });
+  };
+
   return (
     <group
       ref={meshRef}
@@ -35,9 +64,10 @@ function BankNodeMarker({ bank, hovered, onHover }) {
       quaternion={quat}
       onPointerOver={(e) => {
         e.stopPropagation();
-        onHover?.(bank);
+        onHover?.(markerKey);
       }}
       onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
     >
       <mesh visible={false}>
         <sphereGeometry args={[0.04, 8, 8]} />
@@ -56,42 +86,35 @@ function BankNodeMarker({ bank, hovered, onHover }) {
         <meshBasicMaterial color={VAULT_COLOR} transparent opacity={0.8} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Bank Ranking Badge */}
+      {/* Compact Bare Vector Symbol Only (No Circle, No Title) */}
       {isVisRef.current && (
-        <Html center distanceFactor={2.7} position={[0, 0.022, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          <div className="pointer-events-none select-none flex items-center gap-1 rounded border border-amber-400/50 bg-black/85 px-1.5 py-0.5 font-mono text-[8px] font-bold text-amber-300 shadow-md backdrop-blur-sm whitespace-nowrap">
-            <span className="text-red-500 font-extrabold">#{bank.rank}</span>
-            <span>{bank.name.split(' ')[0]}</span>
-            <span className="text-white/60">${bank.aumBillion}B</span>
-          </div>
-        </Html>
-      )}
-
-      {/* Detailed Tooltip on Hover */}
-      {hovered && isVisRef.current && (
-        <Html center distanceFactor={2.4} position={[0, 0.046, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-red-500/70 bg-black/95 px-2 py-1.5 font-mono text-[9px] text-white shadow-xl backdrop-blur-md">
-            <div className="font-bold flex items-center justify-between gap-3 text-amber-400">
-              <span>👑 RANK #{bank.rank} PRIVATE BANK</span>
-              <span className="rounded bg-red-600/30 px-1 py-0.2 text-[8px] text-red-300">{bank.tier}</span>
-            </div>
-            <div className="text-white font-semibold mt-0.5">{bank.name}</div>
-            <div className="text-white/70 text-[8.5px] mt-0.5">
-              AUM: <span className="font-bold text-amber-300">${bank.aumBillion} Billion</span> • HQ: {bank.hq}
-            </div>
-            <div className="text-white/50 text-[8px] flex items-center justify-between mt-1 pt-1 border-t border-white/10">
-              <span>Vault: <span className="text-red-400 font-bold">{bank.vaultStatus}</span></span>
-              <span>Liquidity: <span className="text-emerald-400">{bank.liquidity}</span></span>
-            </div>
-          </div>
+        <Html center distanceFactor={2.7} position={[0, 0.014, 0]} style={{ pointerEvents: 'auto', userSelect: 'none' }}>
+          <button
+            type="button"
+            onClick={handleSelect}
+            onPointerEnter={() => onHover?.(markerKey)}
+            onPointerLeave={() => onHover?.(null)}
+            aria-label="Inspect banking hub"
+            className={`flex items-center justify-center bg-transparent text-amber-400 transition-transform ${
+              hovered ? 'scale-125' : 'hover:scale-110'
+            }`}
+            style={{ filter: 'drop-shadow(0 0 3px rgba(0,0,0,0.95))' }}
+          >
+            <FeedIcon name="landmark" className="h-2.5 w-2.5" />
+          </button>
         </Html>
       )}
     </group>
   );
 }
 
-export default function BankingMarketsLayer({ bankingData, visible = true }) {
-  const [hoveredBank, setHoveredBank] = useState(null);
+export default function BankingMarketsLayer({ bankingData, visible = true, onSelect, onHoverChange }) {
+  const [hoveredKey, setHoveredKey] = useState(null);
+
+  const handleHover = (key) => {
+    setHoveredKey(key);
+    onHoverChange?.(Boolean(key));
+  };
 
   const banks = useMemo(() => {
     if (!bankingData?.rankings) return [];
@@ -102,14 +125,19 @@ export default function BankingMarketsLayer({ bankingData, visible = true }) {
 
   return (
     <group>
-      {banks.map((b) => (
-        <BankNodeMarker
-          key={b.rank}
-          bank={b}
-          hovered={hoveredBank?.rank === b.rank}
-          onHover={setHoveredBank}
-        />
-      ))}
+      {banks.map((b, i) => {
+        const key = b.rank ?? `bank-${i}`;
+        return (
+          <BankNodeMarker
+            key={key}
+            markerKey={key}
+            bank={b}
+            hovered={hoveredKey === key}
+            onHover={handleHover}
+            onSelect={onSelect}
+          />
+        );
+      })}
     </group>
   );
 }

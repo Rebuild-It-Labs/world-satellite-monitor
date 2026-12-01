@@ -60,6 +60,9 @@ export class StreamResource {
     this.type = config.type || 'HTTP_POLL'; // 'HTTP_POLL' | 'WEBSOCKET' | 'EVENT_SOURCE' | 'STATIC_MODEL'
     this.endpoint = config.endpoint || null;
     this.intervalMs = config.intervalMs || 15000;
+    this.retryTimeoutsMs = config.retryTimeoutsMs || [6000, 12000, 18000];
+    this.retryCooldownMs = config.retryCooldownMs ?? 10000;
+    this.timeoutMs = this.retryTimeoutsMs[0];
     this.maxBufferItems = config.maxBufferItems || 50;
     this.fetchFn = config.fetchFn || null;
     this.fallbackFn = config.fallbackFn || null;
@@ -68,13 +71,22 @@ export class StreamResource {
     this.enabled = config.enabledByDefault ?? true;
     this.abortController = null;
     this.timerId = null;
+    this.cooldownTimerId = null;
+    this.cooldownResolve = null;
     this.ws = null;
     this.eventSource = null;
     this.listeners = new Set();
+    this.statusListeners = new Set();
     this.ringBuffer = new FIFORingBuffer(this.maxBufferItems);
     this.failureCount = 0;
+    this.attemptCount = 0;
+    this.maxRetriesReached = false;
+    this.retryStatus = 'idle';
     this.lastFetchedAt = 0;
+    this.lastLatencyMs = null;
     this.lastError = null;
+    this.hasSettledInitial = false;
+    this.isFallback = false;
   }
 
   subscribe(listener) {
@@ -91,10 +103,39 @@ export class StreamResource {
     return () => this.listeners.delete(listener);
   }
 
-  notify(data) {
+  subscribeStatus(listener) {
+    if (typeof listener !== 'function') return () => {};
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  _emitStatus() {
+    const snapshot = {
+      id: this.id,
+      name: this.name,
+      state: this.state,
+      attemptCount: this.attemptCount,
+      maxAttempts: this.retryTimeoutsMs.length,
+      retryStatus: this.retryStatus,
+      maxRetriesReached: this.maxRetriesReached,
+      hasSettledInitial: this.hasSettledInitial,
+      lastError: this.lastError,
+    };
+    for (const listener of this.statusListeners) {
+      try {
+        listener(snapshot);
+      } catch {}
+    }
+  }
+
+  notify(data, isFallback = false) {
+    this.hasSettledInitial = true;
+    this.isFallback = isFallback;
     const entry = {
       timestamp: Date.now(),
       data,
+      isFallback,
+      latencyMs: this.lastLatencyMs,
     };
     this.ringBuffer.push(entry);
     const items = this.ringBuffer.toArray();
@@ -116,11 +157,13 @@ export class StreamResource {
 
     this.state = 'active';
     this.failureCount = 0;
+    this.attemptCount = 0;
+    this.maxRetriesReached = false;
     this.lastError = null;
 
     if (this.type === 'HTTP_POLL' || this.type === 'ONE_SHOT') {
-      await this._executePoll();
-      if (this.type === 'HTTP_POLL' && this.state === 'active') {
+      const ok = await this._executePollWithRetries();
+      if (ok && this.type === 'HTTP_POLL' && this.state === 'active') {
         this._scheduleNextPoll();
       }
     } else if (this.type === 'WEBSOCKET') {
@@ -129,7 +172,10 @@ export class StreamResource {
       this._connectEventSource();
     } else if (this.type === 'STATIC_MODEL') {
       if (typeof this.fallbackFn === 'function') {
-        this.notify(this.fallbackFn());
+        this.lastLatencyMs = 0;
+        this.notify(this.fallbackFn(), true);
+      } else {
+        this.hasSettledInitial = true;
       }
     }
   }
@@ -174,6 +220,25 @@ export class StreamResource {
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    if (this.cooldownTimerId) {
+      clearTimeout(this.cooldownTimerId);
+      this.cooldownTimerId = null;
+    }
+    if (this.cooldownResolve) {
+      this.cooldownResolve();
+      this.cooldownResolve = null;
+    }
+  }
+
+  _waitCooldown(ms) {
+    return new Promise((resolve) => {
+      this.cooldownResolve = resolve;
+      this.cooldownTimerId = setTimeout(() => {
+        this.cooldownTimerId = null;
+        this.cooldownResolve = null;
+        resolve();
+      }, ms);
+    });
   }
 
   _teardownSockets() {
@@ -196,73 +261,120 @@ export class StreamResource {
     }
   }
 
-  async _executePoll() {
-    if (this.state !== 'active' || !this.enabled) return;
+  async _executePollWithRetries() {
+    for (let idx = 0; idx < this.retryTimeoutsMs.length; idx++) {
+      if (this.state !== 'active' || !this.enabled) return false;
 
+      this.attemptCount = idx + 1;
+      this.retryStatus = 'fetching';
+      this._emitStatus();
+
+      const succeeded = await this._executeSinglePoll(this.retryTimeoutsMs[idx]);
+      if (succeeded) {
+        this.retryStatus = 'settled';
+        this._emitStatus();
+        return true;
+      }
+
+      if (this.state !== 'active' || !this.enabled) return false;
+
+      if (idx < this.retryTimeoutsMs.length - 1) {
+        this.retryStatus = 'cooldown';
+        this._emitStatus();
+        await this._waitCooldown(this.retryCooldownMs);
+      }
+    }
+
+    // All 3 attempts failed: engage fallback once, then stop sending requests
+    if (this.state !== 'active' || !this.enabled) return false;
+    this.maxRetriesReached = true;
+    this.retryStatus = 'stopped';
+    if (typeof this.fallbackFn === 'function') {
+      try {
+        const fallbackData = this.fallbackFn();
+        this.notify(fallbackData, true);
+      } catch (fbErr) {
+        this.hasSettledInitial = true;
+        console.warn(`[StreamResource:${this.id}] Fallback generator error:`, fbErr);
+      }
+    } else {
+      this.hasSettledInitial = true;
+    }
+    this.stop();
+    this._emitStatus();
+    return false;
+  }
+
+  async _executeSinglePoll(timeoutMs = 6000) {
+    if (this.state !== 'active' || !this.enabled) return false;
+
+    const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this.abortController = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      try {
+        this.abortController?.abort('REQUEST_TIMEOUT');
+      } catch {}
+    }, timeoutMs);
+
     try {
       let result;
+      let usedFallback = false;
       if (typeof this.fetchFn === 'function') {
         result = await this.fetchFn(this.abortController.signal);
-        if (this.state !== 'active' || !this.enabled) return;
+        if (this.state !== 'active' || !this.enabled) return false;
       } else if (this.endpoint && typeof fetch === 'function') {
         const response = await fetch(this.endpoint, {
           signal: this.abortController.signal,
           headers: { Accept: 'application/json, text/plain, */*' },
         });
-        if (this.state !== 'active' || !this.enabled) return;
+        if (this.state !== 'active' || !this.enabled) return false;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         result = await response.json();
-        if (this.state !== 'active' || !this.enabled) return;
+        if (this.state !== 'active' || !this.enabled) return false;
       } else if (typeof this.fallbackFn === 'function') {
         result = this.fallbackFn();
+        usedFallback = true;
       }
 
-      if (this.state !== 'active' || !this.enabled) return;
+      if (this.state !== 'active' || !this.enabled) return false;
 
+      const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      this.lastLatencyMs = Math.max(0, Math.round(endedAt - startedAt));
       this.failureCount = 0;
       this.lastFetchedAt = Date.now();
       this.lastError = null;
       if (result !== undefined && result !== null) {
-        this.notify(result);
+        this.notify(result, usedFallback);
+      } else {
+        this.hasSettledInitial = true;
       }
+      return true;
     } catch (err) {
-      if (err?.name === 'AbortError' || err?.message?.includes('aborted')) {
-        // Clean intentional teardown, do not treat as error
-        return;
+      if (!timedOut && (err?.name === 'AbortError' || err?.message?.includes('aborted'))) {
+        // Clean intentional teardown, do not treat as retryable error
+        return false;
       }
-      if (this.state !== 'active' || !this.enabled) return;
+      if (this.state !== 'active' || !this.enabled) return false;
+      const endedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      this.lastLatencyMs = Math.max(0, Math.round(endedAt - startedAt));
       this.failureCount++;
-      this.lastError = err?.message || 'Poll error';
-      // If live fetch fails, engage deterministic fallback generator if available
-      if (typeof this.fallbackFn === 'function') {
-        try {
-          const fallbackData = this.fallbackFn();
-          if (this.state !== 'active' || !this.enabled) return;
-          this.notify(fallbackData);
-        } catch (fbErr) {
-          console.warn(`[StreamResource:${this.id}] Fallback generator error:`, fbErr);
-        }
-      }
+      this.lastError = timedOut ? `Timeout (${timeoutMs / 1000}s)` : (err?.message || 'Poll error');
+      return false;
     } finally {
+      clearTimeout(timeoutId);
       this.abortController = null;
     }
   }
 
   _scheduleNextPoll() {
-    if (this.state !== 'active' || !this.enabled) return;
+    if (this.state !== 'active' || !this.enabled || this.maxRetriesReached) return;
 
-    // Exponential backoff with jitter on error (up to 4x interval)
-    let delay = this.intervalMs;
-    if (this.failureCount > 0) {
-      const backoffMultiplier = Math.min(Math.pow(1.5, this.failureCount), 4);
-      const jitter = (Math.random() - 0.5) * 0.2 * this.intervalMs;
-      delay = Math.round((this.intervalMs * backoffMultiplier) + jitter);
-    }
-
+    const delay = this.intervalMs;
     this.timerId = setTimeout(async () => {
-      await this._executePoll();
-      if (this.state === 'active' && this.enabled) {
+      const ok = await this._executePollWithRetries();
+      if (ok && this.state === 'active' && this.enabled) {
         this._scheduleNextPoll();
       }
     }, delay);

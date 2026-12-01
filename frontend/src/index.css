@@ -11,7 +11,7 @@
   #root {
     height: 100%;
     margin: 0;
-    background: #000;
+    background: #09090b;
   }
   body {
     overflow: hidden;
@@ -53,6 +53,40 @@
 .neon-chart .recharts-wrapper,
 .neon-chart svg {
   outline: none;
+}
+
+/* Holographic glassmorphism surfaces & ambient lighting (FineTax UI Design System) */
+.linear-card {
+  background: rgba(15, 16, 20, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px);
+}
+
+.glass-card-sheer {
+  background: rgba(9, 9, 12, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(14px);
+}
+
+.glass-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(14px);
+}
+
+.ambient-glow {
+  background: radial-gradient(circle 900px at 50% -150px, var(--color-glow, rgba(0, 255, 136, 0.18)), transparent 70%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

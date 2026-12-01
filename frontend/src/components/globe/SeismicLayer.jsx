@@ -4,8 +4,9 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { isSurfacePointVisible } from '../../lib/occlusion.js';
+import FeedIcon from '../ui/FeedIcon.jsx';
 
-function QuakeMarker({ event, hovered, onHover }) {
+function QuakeMarker({ event, hovered, onHover, onSelect, markerKey }) {
   const meshRef = useRef();
   const ringRef = useRef();
   const isVisRef = useRef(true);
@@ -35,6 +36,39 @@ function QuakeMarker({ event, hovered, onHover }) {
     ringRef.current.scale.set(pulse * baseScale, pulse * baseScale, 1);
   });
 
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    const eventId = event.id || '';
+    const usgsUrl = event.properties?.url || (eventId && !eventId.startsWith('sim_')
+      ? `https://earthquake.usgs.gov/earthquakes/eventpage/${encodeURIComponent(eventId)}/executive`
+      : 'https://earthquake.usgs.gov/earthquakes/map/');
+    onSelect?.({
+      kind: 'seismic',
+      id: eventId || `${lat}-${lng}`,
+      resourceId: 'seismic_usgs',
+      title: `M ${mag.toFixed(1)} — ${place}`,
+      subtitle: 'Global Seismic Telemetry • USGS / EMSC',
+      icon: 'activity',
+      color,
+      badge: `M ${mag.toFixed(1)}`,
+      lat,
+      lng,
+      metrics: [
+        { label: 'MAGNITUDE', value: `M ${mag.toFixed(1)}`, highlight: true },
+        { label: 'DEPTH', value: `${depth.toFixed(1)} km` },
+        { label: 'ALERT LEVEL', value: (event.properties?.alert || 'GREEN').toUpperCase() },
+        { label: 'TSUNAMI FLAG', value: event.properties?.tsunami ? 'WARNING' : 'NONE' },
+        ...(event.properties?.time ? [{ label: 'ORIGIN TIME', value: new Date(event.properties.time).toUTCString().slice(0, 22) }] : []),
+      ],
+      description: event.properties?.title || 'Real-time tectonic seismic event reported via USGS / EMSC.',
+      links: [
+        { label: 'USGS Event Page', url: usgsUrl, description: 'ShakeMap, fault plane solutions & felt reports' },
+        { label: 'EMSC Real-Time Catalog', url: 'https://www.emsc-csem.org/Earthquake/', description: 'European-Mediterranean Seismological Centre' },
+        { label: 'NOAA Tsunami Warning', url: 'https://www.tsunami.gov/', description: 'Pacific & regional tsunami advisories' },
+      ],
+    });
+  };
+
   return (
     <group
       ref={meshRef}
@@ -42,10 +76,17 @@ function QuakeMarker({ event, hovered, onHover }) {
       quaternion={quat}
       onPointerOver={(e) => {
         e.stopPropagation();
-        onHover?.(event);
+        onHover?.(markerKey);
       }}
       onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
     >
+      {/* Invisible hit sphere for reliable clicking */}
+      <mesh visible={false}>
+        <sphereGeometry args={[0.032, 8, 8]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
       {/* Epicenter Center Dot */}
       <mesh>
         <circleGeometry args={[0.007 * baseScale, 16]} />
@@ -58,19 +99,35 @@ function QuakeMarker({ event, hovered, onHover }) {
         <meshBasicMaterial color={color} transparent opacity={0.65} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
 
-      {hovered && isVisRef.current && (
-        <Html center distanceFactor={2.5} position={[0, 0.02, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-amber-500/60 bg-black/90 px-1.5 py-0.5 font-mono text-[8px] text-amber-200 shadow-md backdrop-blur-sm">
-            <span className="font-bold text-white">M {mag.toFixed(1)}</span> • {place} • <span className="text-white/60">{depth.toFixed(0)} km</span>
-          </div>
+      {/* Compact Bare Vector Symbol Only (No Circle, No Title) */}
+      {isVisRef.current && (
+        <Html center distanceFactor={2.9} position={[0, 0.014, 0]} style={{ pointerEvents: 'auto', userSelect: 'none' }}>
+          <button
+            type="button"
+            onClick={handleSelect}
+            onPointerEnter={() => onHover?.(markerKey)}
+            onPointerLeave={() => onHover?.(null)}
+            aria-label="Inspect seismic event"
+            className={`flex items-center justify-center bg-transparent transition-transform ${
+              hovered ? 'scale-125' : 'hover:scale-110'
+            }`}
+            style={{ color, filter: 'drop-shadow(0 0 3px rgba(0,0,0,0.95))' }}
+          >
+            <FeedIcon name="activity" className="h-2.5 w-2.5" />
+          </button>
         </Html>
       )}
     </group>
   );
 }
 
-export default function SeismicLayer({ usgsData, emscData, visible = true }) {
-  const [hoveredQuake, setHoveredQuake] = useState(null);
+export default function SeismicLayer({ usgsData, emscData, visible = true, onSelect, onHoverChange }) {
+  const [hoveredKey, setHoveredKey] = useState(null);
+
+  const handleHover = (key) => {
+    setHoveredKey(key);
+    onHoverChange?.(Boolean(key));
+  };
 
   const quakes = useMemo(() => {
     const list = [];
@@ -83,14 +140,19 @@ export default function SeismicLayer({ usgsData, emscData, visible = true }) {
 
   return (
     <group>
-      {quakes.map((q, i) => (
-        <QuakeMarker
-          key={q.id || `quake-${i}`}
-          event={q}
-          hovered={hoveredQuake?.id === q.id}
-          onHover={setHoveredQuake}
-        />
-      ))}
+      {quakes.map((q, i) => {
+        const key = q.id || `quake-${i}`;
+        return (
+          <QuakeMarker
+            key={key}
+            markerKey={key}
+            event={q}
+            hovered={hoveredKey === key}
+            onHover={handleHover}
+            onSelect={onSelect}
+          />
+        );
+      })}
     </group>
   );
 }

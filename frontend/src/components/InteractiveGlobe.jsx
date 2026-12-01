@@ -50,6 +50,7 @@ export default function InteractiveGlobe({
   lowDataMode = false,
   onSelectVessel,
   onSelectLandpoint,
+  onSelectFeedItem,
   focusTargetOverride = null,
   panelInset = { x: 0, y: 0 },
   recenterToken = 0,
@@ -59,6 +60,7 @@ export default function InteractiveGlobe({
   const geo = useGeoData();
   const [hoverId, setHoverId] = useState(null);
   const [hoverSatId, setHoverSatId] = useState(null);
+  const [hoverFeed, setHoverFeed] = useState(false);
   const [maxDpr, setMaxDpr] = useState(1.75);
 
   const selected = useMemo(
@@ -80,13 +82,13 @@ export default function InteractiveGlobe({
     }
   }, [geo, onError, onStage]);
 
-  // Pointer cursor while hovering a site pulsar or satellite
+  // Pointer cursor while hovering a site pulsar, satellite, or public feed symbol
   useEffect(() => {
-    document.body.style.cursor = hoverId || hoverSatId ? 'pointer' : 'auto';
+    document.body.style.cursor = hoverId || hoverSatId || hoverFeed ? 'pointer' : 'auto';
     return () => {
       document.body.style.cursor = 'auto';
     };
-  }, [hoverId, hoverSatId]);
+  }, [hoverId, hoverSatId, hoverFeed]);
 
   const ready = geo && !geo.error;
 
@@ -143,19 +145,19 @@ export default function InteractiveGlobe({
       />
 
       {/* Real-time ISS Orbit & Station Tracker */}
-      <IssOrbitLayer issData={issData} visible={showIss} />
+      <IssOrbitLayer issData={issData} visible={showIss} onSelect={onSelectFeedItem} onHoverChange={setHoverFeed} />
 
       {/* Real-time Aviation & Flight Corridors */}
-      <AviationLayer flightsData={flightsData} visible={showAviation} />
+      <AviationLayer flightsData={flightsData} visible={showAviation} onSelect={onSelectFeedItem} onHoverChange={setHoverFeed} />
 
       {/* Global Seismic & Earthquake Hazards */}
-      <SeismicLayer usgsData={seismicData} emscData={emscData} visible={showSeismic} />
+      <SeismicLayer usgsData={seismicData} emscData={emscData} visible={showSeismic} onSelect={onSelectFeedItem} onHoverChange={setHoverFeed} />
 
       {/* NASA EONET Active Natural Hazards */}
-      <HazardsLayer eonetData={hazardsData} visible={showHazards} />
+      <HazardsLayer eonetData={hazardsData} visible={showHazards} onSelect={onSelectFeedItem} onHoverChange={setHoverFeed} />
 
       {/* Global Private Banking Capitals & Wealth Vaults (Money Heist) */}
-      <BankingMarketsLayer bankingData={bankingData} visible={showBanking} />
+      <BankingMarketsLayer bankingData={bankingData} visible={showBanking} onSelect={onSelectFeedItem} onHoverChange={setHoverFeed} />
 
       <OrbitControls
         makeDefault

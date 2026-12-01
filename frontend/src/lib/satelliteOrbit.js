@@ -204,3 +204,96 @@ export function getOrbitRingPoints(sat, timestampMs = Date.now(), segments = 128
   return points;
 }
 
+export const ISS_ORBIT_CONFIG = {
+  id: 'iss',
+  name: 'ISS (ZARYA)',
+  agency: 'NASA / ROSCOSMOS / ESA / JAXA',
+  noradId: 25544,
+  color: '#00f0ff',
+  altitudeKm: 420,
+  inclinationDeg: 51.64,
+  periodMin: 92.8,
+  swathKm: 4520,
+};
+
+function solveIssOrbitalParameters(issData) {
+  const lat = issData?.latitude ?? 0;
+  const lng = issData?.longitude ?? 0;
+  const altKm = issData?.altitude ?? ISS_ORBIT_CONFIG.altitudeKm;
+  const rScene = 1.0 + altKm / EARTH_RADIUS_KM;
+  const inc = ISS_ORBIT_CONFIG.inclinationDeg * DEG;
+
+  const sinU = Math.max(-1, Math.min(1, Math.sin(lat * DEG) / Math.sin(inc)));
+  const u0 = Math.asin(sinU);
+
+  // Compute exact RAAN so the inclined orbit plane passes through live (lat, lng)
+  const targetVec = latLngToVec3(lat, lng, rScene);
+  const xp = rScene * Math.cos(u0);
+  const zp = rScene * Math.sin(u0) * Math.cos(inc);
+  const raan = Math.atan2(
+    xp * targetVec.z + zp * targetVec.x,
+    xp * targetVec.x - zp * targetVec.z
+  ) * -1;
+  // Verify sign: x = xp*cos(raan) + zp*sin(raan), z = -xp*sin(raan) + zp*cos(raan)
+  const solvedRaan = Math.atan2(
+    zp * targetVec.x - xp * targetVec.z,
+    xp * targetVec.x + zp * targetVec.z
+  );
+
+  const epochMs = issData?.timestamp ? issData.timestamp * 1000 : Date.now();
+  return { rScene, inc, u0, raan: isNaN(raan) ? 0 : solvedRaan, epochMs, altKm };
+}
+
+/**
+ * Propagates the live ISS 3D position and nadir point from the latest fetched telemetry,
+ * using the same orbital mechanics system as Sentinel & Landsat.
+ */
+export function getIssOrbitState(issData, timestampMs = Date.now()) {
+  const { rScene, inc, u0, raan, epochMs, altKm } = solveIssOrbitalParameters(issData);
+  const periodMs = ISS_ORBIT_CONFIG.periodMin * 60 * 1000;
+  const meanMotion = TWO_PI / periodMs;
+  const dt = Math.max(0, Math.min(600000, timestampMs - epochMs));
+  const u = (u0 + meanMotion * dt) % TWO_PI;
+
+  const xp = rScene * Math.cos(u);
+  const yp = rScene * Math.sin(u) * Math.sin(inc);
+  const zp = rScene * Math.sin(u) * Math.cos(inc);
+
+  const x = xp * Math.cos(raan) + zp * Math.sin(raan);
+  const y = yp;
+  const z = -xp * Math.sin(raan) + zp * Math.cos(raan);
+
+  const lat = Math.asin(Math.max(-1, Math.min(1, y / rScene))) / DEG;
+  let lng = Math.atan2(z, -x) / DEG - 180;
+  while (lng < -180) lng += 360;
+  while (lng > 180) lng -= 360;
+
+  return {
+    pos: new THREE.Vector3(x, y, z),
+    nadirPos: latLngToVec3(lat, lng, 1.002),
+    lat,
+    lng,
+    altKm,
+  };
+}
+
+/**
+ * Exact 3D inclined orbit ring for the ISS passing through its current live node.
+ */
+export function getIssOrbitRingPoints(issData, segments = 128) {
+  const { rScene, inc, raan } = solveIssOrbitalParameters(issData);
+  const points = [];
+  for (let i = 0; i <= segments; i++) {
+    const u = (i / segments) * TWO_PI;
+    const xp = rScene * Math.cos(u);
+    const yp = rScene * Math.sin(u) * Math.sin(inc);
+    const zp = rScene * Math.sin(u) * Math.cos(inc);
+
+    const x = xp * Math.cos(raan) + zp * Math.sin(raan);
+    const y = yp;
+    const z = -xp * Math.sin(raan) + zp * Math.cos(raan);
+    points.push(new THREE.Vector3(x, y, z));
+  }
+  return points;
+}
+

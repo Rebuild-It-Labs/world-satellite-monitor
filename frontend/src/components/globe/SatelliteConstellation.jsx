@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { SATELLITE_CONSTELLATION, getOrbitRingPoints, getSatelliteState } from '../../lib/satelliteOrbit.js';
@@ -6,19 +6,22 @@ import { isElevatedObjectVisible, isSurfacePointVisible } from '../../lib/occlus
 
 function OrbitRing({ sat, isSelected }) {
   const points = useMemo(() => getOrbitRingPoints(sat), [sat]);
-  const geometry = useMemo(() => new THREE.BufferGeometry().setFromPoints(points), [points]);
+  const line = useMemo(() => {
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({
+      color: sat.color,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    return new THREE.Line(geometry, material);
+  }, [points, sat.color]);
 
-  return (
-    <primitive object={new THREE.Line(
-      geometry,
-      new THREE.LineBasicMaterial({
-        color: sat.color,
-        transparent: true,
-        opacity: isSelected ? 0.85 : 0.28,
-        depthWrite: false,
-      })
-    )} />
-  );
+  useEffect(() => {
+    line.material.opacity = isSelected ? 0.85 : 0.28;
+  }, [isSelected, line]);
+
+  return <primitive object={line} />;
 }
 
 function SatelliteEntity({ sat, isSelected, isHovered, onSelect, onHover }) {
@@ -27,9 +30,20 @@ function SatelliteEntity({ sat, isSelected, isHovered, onSelect, onHover }) {
   const nadirDiscRef = useRef();
   const pulseRef = useRef(0);
 
-  // Reusable vectors
-  const tmpBeamPoints = useMemo(() => [new THREE.Vector3(), new THREE.Vector3()], []);
-  const beamGeom = useMemo(() => new THREE.BufferGeometry().setFromPoints(tmpBeamPoints), [tmpBeamPoints]);
+  const beamLine = useMemo(() => {
+    const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const mat = new THREE.LineBasicMaterial({
+      color: sat.color,
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+    });
+    return new THREE.Line(geom, mat);
+  }, [sat.color]);
+
+  useEffect(() => {
+    beamLine.material.opacity = isSelected ? 0.7 : 0.25;
+  }, [isSelected, beamLine]);
 
   useFrame((state, delta) => {
     const satState = getSatelliteState(sat, Date.now());
@@ -73,15 +87,7 @@ function SatelliteEntity({ sat, isSelected, isHovered, onSelect, onHover }) {
   return (
     <group>
       {/* Sensor Nadir Track Line down to Earth */}
-      <primitive object={new THREE.Line(
-        beamGeom,
-        new THREE.LineBasicMaterial({
-          color: sat.color,
-          transparent: true,
-          opacity: isSelected ? 0.7 : 0.25,
-          depthWrite: false,
-        })
-      )} ref={beamRef} />
+      <primitive object={beamLine} ref={beamRef} />
 
       {/* Earth Surface Nadir Swath Target */}
       <group ref={nadirDiscRef}>

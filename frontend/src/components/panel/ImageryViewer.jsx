@@ -128,7 +128,7 @@ export default function ImageryViewer({ imagery = {}, artifacts, assetBase }) {
 
       {mode === 'sequence' && (
         <>
-          <div className="hud-corners relative aspect-[8/5] overflow-hidden rounded-lg border border-neon/25 bg-black">
+          <div className="hud-corners relative aspect-square overflow-hidden rounded-lg border border-neon/25 bg-black">
             <AnimatePresence initial={false}>
               <motion.img
                 key={key}
@@ -229,7 +229,7 @@ export default function ImageryViewer({ imagery = {}, artifacts, assetBase }) {
           </div>
 
           <div
-            className="hud-corners relative aspect-[8/5] cursor-ew-resize select-none overflow-hidden rounded-lg border border-neon/25 bg-black touch-none"
+            className="hud-corners relative aspect-square cursor-ew-resize select-none overflow-hidden rounded-lg border border-neon/25 bg-black touch-none"
             onPointerDown={(e) => {
               const el = e.currentTarget;
               const update = (clientX) => {
@@ -289,7 +289,7 @@ export default function ImageryViewer({ imagery = {}, artifacts, assetBase }) {
       )}
 
       {mode === 'landcover' && hasLandCover && (
-        <div className="hud-corners relative aspect-[8/5] overflow-hidden rounded-lg border border-neon/30 bg-black">
+        <div className="hud-corners relative aspect-square overflow-hidden rounded-lg border border-neon/30 bg-black">
           <img
             src={resolveAsset(assetBase, artifacts.landcoverNow)}
             alt="AI Land Cover Segmentation Map"
@@ -307,7 +307,7 @@ export default function ImageryViewer({ imagery = {}, artifacts, assetBase }) {
       )}
 
       {mode === 'timelapse' && hasTimelapse && (
-        <div className="hud-corners relative aspect-[8/5] overflow-hidden rounded-lg border border-alert-magenta/40 bg-black">
+        <div className="hud-corners relative aspect-square overflow-hidden rounded-lg border border-alert-magenta/40 bg-black">
           <img
             src={resolveAsset(assetBase, artifacts.timelapse)}
             alt="Multi-year animated timelapse"
@@ -325,7 +325,7 @@ export default function ImageryViewer({ imagery = {}, artifacts, assetBase }) {
       )}
 
       {mode === 'diagnostic' && hasDiagnostic && (
-        <div className="hud-corners relative aspect-[8/5] overflow-hidden rounded-lg border border-neon/30 bg-black">
+        <div className="hud-corners relative aspect-square overflow-hidden rounded-lg border border-neon/30 bg-black">
           <img
             src={resolveAsset(assetBase, artifacts.compare)}
             alt="Multi-channel comparison diagnostic"

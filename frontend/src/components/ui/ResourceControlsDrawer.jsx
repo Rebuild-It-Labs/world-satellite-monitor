@@ -2,6 +2,7 @@ import { useState, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useMonitoringTheme } from '../../monitoring/MonitoringThemeContext.jsx';
 import { DEFAULT_MONITORING_THEME_ID } from '../../monitoring/monitoringThemes.config.js';
+import FeedIcon from './FeedIcon.jsx';
 
 export default function ResourceControlsDrawer({ isOpen, onClose }) {
   const {
@@ -27,15 +28,15 @@ export default function ResourceControlsDrawer({ isOpen, onClose }) {
   const activeCount = catalog.filter((r) => isResourceActive(r.id)).length;
 
   const CATEGORY_STACKS = [
-    { id: 'ALL', label: 'All Stacks', icon: '🌐' },
-    { id: 'theme-space', label: 'Space', icon: '🛰️' },
-    { id: 'theme-aviation', label: 'Aviation', icon: '✈️' },
-    { id: 'theme-maritime', label: 'Maritime', icon: '🚢' },
-    { id: 'theme-seismic', label: 'Seismic', icon: '🌋' },
-    { id: 'theme-hazards', label: 'Weather', icon: '🌪️' },
-    { id: 'theme-finance', label: 'Banking/Crypto', icon: '💰' },
-    { id: 'theme-signals', label: 'Signals', icon: '📡' },
-    { id: 'theme-spaceweather', label: 'Solar', icon: '☀️' },
+    { id: 'ALL', label: 'All Stacks', icon: 'globe' },
+    { id: 'theme-space', label: 'Space', icon: 'satellite' },
+    { id: 'theme-aviation', label: 'Aviation', icon: 'plane' },
+    { id: 'theme-maritime', label: 'Maritime', icon: 'ship' },
+    { id: 'theme-seismic', label: 'Seismic', icon: 'activity' },
+    { id: 'theme-hazards', label: 'Weather', icon: 'wind' },
+    { id: 'theme-finance', label: 'Banking/Crypto', icon: 'landmark' },
+    { id: 'theme-signals', label: 'Signals', icon: 'radio' },
+    { id: 'theme-spaceweather', label: 'Solar', icon: 'sun' },
   ];
 
   const filteredThemes = selectedCategoryStack === 'ALL'
@@ -60,7 +61,7 @@ export default function ResourceControlsDrawer({ isOpen, onClose }) {
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl">🎛️</span>
+                <FeedIcon name="sliders" className="h-4 w-4 text-neon" />
                 <h2 className="font-display text-base font-bold tracking-widest text-neon text-glow">
                   MONITORING FEEDS & THEMES
                 </h2>
@@ -104,7 +105,7 @@ export default function ResourceControlsDrawer({ isOpen, onClose }) {
           </div>
 
           {/* Category Stacks Selector */}
-          <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 scroll-thin font-mono text-[10px]">
+          <div className="no-scrollbar mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 font-mono text-[10px]">
             {CATEGORY_STACKS.map((stack) => {
               const isStackActive = selectedCategoryStack === stack.id;
               return (
@@ -120,7 +121,7 @@ export default function ResourceControlsDrawer({ isOpen, onClose }) {
                       : 'border border-white/10 bg-white/5 text-white/60 hover:border-white/25 hover:text-white'
                   }`}
                 >
-                  <span>{stack.icon}</span>
+                  <FeedIcon name={stack.icon} className="h-3 w-3" />
                   <span>{stack.label}</span>
                 </button>
               );
@@ -156,7 +157,7 @@ export default function ResourceControlsDrawer({ isOpen, onClose }) {
                       className="flex flex-1 items-center gap-2.5 cursor-pointer"
                       onClick={() => setExpandedThemeId(isExpanded ? null : theme.id)}
                     >
-                      <span className="text-lg">{theme.icon}</span>
+                      <FeedIcon name={theme.icon} className="h-4 w-4 text-neon shrink-0" />
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-display text-xs font-bold text-white tracking-wider">

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import HudCard from "./ui/HudCard.jsx";
 import AnimatedNumber from "./ui/AnimatedNumber.jsx";
 import SignalBars from "./ui/SignalBars.jsx";
+import FeedIcon from "./ui/FeedIcon.jsx";
 import { useLiveTelemetry } from "../hooks/useLiveTelemetry.js";
 import { fmtClock, fmtNum } from "../lib/format.js";
 import { useTheme } from "../context/ThemeContext.jsx";
@@ -21,6 +22,18 @@ const TONE_TEXT = {
   neon: "text-neon text-glow",
   alert: "text-alert-red text-glow-red",
 };
+
+const MAP_ICON_LEGEND = [
+  { icon: "wind", label: "Cyclone / Storm", color: "#06b6d4" },
+  { icon: "flame", label: "Wildfire", color: "#f97316" },
+  { icon: "mountain", label: "Volcano", color: "#dc2626" },
+  { icon: "alert", label: "Natural Hazard", color: "#eab308" },
+  { icon: "activity", label: "Earthquake", color: "#ef4444" },
+  { icon: "plane", label: "Flight (ADS-B)", color: "#38bdf8" },
+  { icon: "ship", label: "Ship / Vessel", color: "#38bdf8" },
+  { icon: "landmark", label: "Private Bank", color: "#f5b800" },
+  { icon: "satellite", label: "ISS / Satellite", color: "#00f0ff" },
+];
 
 function Row({ label, children }) {
   return (
@@ -72,6 +85,7 @@ export default function TelemetryOverlay({
   const { currentTheme } = useTheme();
   const { now, vals, feed } = useLiveTelemetry(telemetry);
   const [open, setOpen] = useState(false);
+  const [iconsLegendOpen, setIconsLegendOpen] = useState(false);
   const [hudQuote, setHudQuote] = useState(() =>
     getRandomThemeQuote(currentTheme),
   );
@@ -296,7 +310,7 @@ export default function TelemetryOverlay({
                   title="Open Monitoring Feeds & Thematic Controls Drawer"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>{activeMonitoringTheme?.icon || '🎛️'}</span>
+                    <FeedIcon name={activeMonitoringTheme?.icon || 'sliders'} className="h-3.5 w-3.5 text-neon" />
                     <span className="font-bold text-neon tracking-wider">FEEDS & THEMES:</span>
                     <span className="text-white/80">{activeMonitoringTheme?.shortName || 'COMPOSITE'}</span>
                   </div>
@@ -305,6 +319,46 @@ export default function TelemetryOverlay({
                   </span>
                 </button>
               )}
+
+              {/* Map Icons & Symbol Legend Button + Collapsible List */}
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => setIconsLegendOpen((v) => !v)}
+                  className={`flex w-full items-center justify-between rounded border px-2.5 py-1.5 font-mono text-[10px] transition-all ${
+                    iconsLegendOpen
+                      ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-200"
+                      : "border-white/15 bg-white/5 text-white/75 hover:border-white/30 hover:text-white"
+                  }`}
+                  title="Toggle list of all map icons and their names"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <FeedIcon name="globe" className="h-3.5 w-3.5 text-cyan-400" />
+                    <span className="font-bold tracking-wider">MAP ICONS</span>
+                  </div>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[8.5px] font-bold">
+                    {iconsLegendOpen ? "HIDE" : `${MAP_ICON_LEGEND.length} SYMBOLS`}
+                  </span>
+                </button>
+
+                {iconsLegendOpen && (
+                  <div className="mt-1.5 grid grid-cols-2 gap-1 rounded border border-white/10 bg-black/50 p-2 font-mono text-[9px]">
+                    {MAP_ICON_LEGEND.map((item) => (
+                      <div
+                        key={item.label}
+                        className="flex items-center gap-1.5 rounded bg-white/[0.03] px-1.5 py-1 text-white/80"
+                      >
+                        <FeedIcon
+                          name={item.icon}
+                          className="h-2.5 w-2.5 shrink-0"
+                          style={{ color: item.color }}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Recenter Button */}
               {onRecenter && (
@@ -431,7 +485,7 @@ export default function TelemetryOverlay({
               className="pointer-events-auto animate-fade-up [animation-delay:120ms]"
               right={
                 <span className="flex items-center gap-1 font-mono text-[9px] text-neon uppercase tracking-wider">
-                  <span>{activeMonitoringTheme?.icon || '🛰️'}</span>
+                  <FeedIcon name={activeMonitoringTheme?.icon || 'satellite'} className="h-3 w-3" />
                   <span>{activeMonitoringTheme?.shortName || 'COMPOSITE'}</span>
                 </span>
               }
@@ -465,7 +519,7 @@ export default function TelemetryOverlay({
                   <Row label="ATMOSPHERE GRID">LATVERIAN RADAR</Row>
                   <Row label="CYCLONE ALERTS">
                     <span className="text-cyan-400 font-bold flex items-center gap-1">
-                      <span>🌀</span>
+                      <FeedIcon name="wind" className="h-3 w-3" />
                       <span>CAT 4 (130 kts)</span>
                     </span>
                   </Row>
@@ -478,8 +532,9 @@ export default function TelemetryOverlay({
               {(activeMonitoringTheme?.id === 'theme-finance' || currentTheme?.id === 'money-heist') && (
                 <div className="space-y-1.5 font-mono text-[10px]">
                   <div className="border-b border-white/10 pb-1">
-                    <div className="text-[9px] text-amber-400 font-bold uppercase tracking-wider mb-1">
-                      🪙 CRYPTO & COMMODITY TICKERS
+                    <div className="text-[9px] text-amber-400 font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                      <FeedIcon name="coins" className="h-3 w-3" />
+                      <span>CRYPTO & COMMODITY TICKERS</span>
                     </div>
                     {resourceData?.finance_crypto?.assets ? (
                       <div className="grid grid-cols-2 gap-1 text-[9px]">
@@ -499,7 +554,10 @@ export default function TelemetryOverlay({
 
                   <div className="pt-1">
                     <div className="text-[9px] text-red-400 font-bold uppercase tracking-wider mb-1 flex items-center justify-between">
-                      <span>🏦 TOP PRIVATE BANKING (AUM)</span>
+                      <span className="flex items-center gap-1.5">
+                        <FeedIcon name="landmark" className="h-3 w-3" />
+                        <span>TOP PRIVATE BANKING (AUM)</span>
+                      </span>
                       <span className="text-[8px] text-white/50">$34.2T</span>
                     </div>
                     <div className="space-y-0.5">

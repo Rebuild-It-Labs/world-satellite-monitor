@@ -9,6 +9,7 @@ class ThemeAudioPlayer {
     this.muted = false;
     this.suspendTimer = null;
     this.currentAudio = null;
+    this.currentCleanup = null;
   }
 
   init() {
@@ -25,7 +26,12 @@ class ThemeAudioPlayer {
 
   // Offload all audio resources and release memory
   offload() {
-    if (this.currentAudio) {
+    if (this.currentCleanup) {
+      try {
+        this.currentCleanup();
+      } catch {}
+      this.currentCleanup = null;
+    } else if (this.currentAudio) {
       try {
         this.currentAudio.pause();
         this.currentAudio.removeAttribute("src");
@@ -67,8 +73,10 @@ class ThemeAudioPlayer {
             audio.removeAttribute("src");
             audio.load();
             this.currentAudio = null;
+            this.currentCleanup = null;
           }
         };
+        this.currentCleanup = cleanup;
 
         const onEnded = () => cleanup();
         const onError = () => {

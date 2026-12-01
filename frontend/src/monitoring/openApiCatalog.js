@@ -395,6 +395,19 @@ export const OPEN_API_CATALOG = [
     maxBufferItems: 10,
     fallbackFn: FALLBACK_GENERATORS.space_orbits,
   },
+  {
+    id: 'space_launches',
+    themeId: 'theme-space',
+    name: 'Launch Library 2 Upcoming Launches',
+    category: 'Orbital Telemetry',
+    description: 'Upcoming global orbital rocket launches from The Space Devs (capped to 5 launches).',
+    endpoint: 'https://ll.thespacedevs.com/2.2.0/launch/upcoming/?format=json&limit=5',
+    intervalMs: 300000,
+    corsMode: 'wildcard',
+    enabledByDefault: false,
+    maxBufferItems: 10,
+    fallbackFn: () => ({ results: [] }),
+  },
 
   // --- THEME 2: AVIATION & ADS-B ---
   {
@@ -475,15 +488,41 @@ export const OPEN_API_CATALOG = [
   {
     id: 'maritime_chokepoints',
     themeId: 'theme-maritime',
-    name: 'Strategic Chokepoints Fleet',
+    name: 'Strategic Chokepoints & Oil Terminals',
     category: 'Maritime / Shipping',
-    description: 'Kinematic tracking across 9 strategic maritime corridors (Malacca, Suez, Panama, Hormuz).',
+    description: 'Kinematic tracking across strategic chokepoints, private ports, and oil/LNG terminals.',
     endpoint: null,
     intervalMs: 15000,
     corsMode: 'local',
     enabledByDefault: true,
     maxBufferItems: 30,
     fallbackFn: FALLBACK_GENERATORS.maritime_chokepoints,
+  },
+  {
+    id: 'maritime_ports_wpi',
+    themeId: 'theme-maritime',
+    name: 'NGA World Port Index (ArcGIS)',
+    category: 'Maritime / Ports',
+    description: 'Global public port registry from National Geospatial-Intelligence Agency World Port Index (capped to 15 records).',
+    endpoint: 'https://services2.arcgis.com/jUpNdisbWqRpMo35/arcgis/rest/services/WPI_Ports2017/FeatureServer/0/query?where=1%3D1&outFields=PORT_NAME,COUNTRY,LATITUDE,LONGITUDE,HARBORSIZE&resultRecordCount=15&f=json',
+    intervalMs: 300000,
+    corsMode: 'wildcard',
+    enabledByDefault: false,
+    maxBufferItems: 15,
+    fallbackFn: () => ({ features: [] }),
+  },
+  {
+    id: 'maritime_tides_noaa',
+    themeId: 'theme-maritime',
+    name: 'NOAA CO-OPS Tides & Water Level',
+    category: 'Maritime / Ocean',
+    description: 'Real-time coastal water level and tide telemetry from NOAA CO-OPS.',
+    endpoint: 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8454000&product=water_level&datum=MLLW&time_zone=gmt&units=metric&format=json',
+    intervalMs: 120000,
+    corsMode: 'wildcard',
+    enabledByDefault: false,
+    maxBufferItems: 10,
+    fallbackFn: () => ({ data: [{ v: '0.42', t: new Date().toISOString() }] }),
   },
 
   // --- THEME 4: GEOSPHERE & SEISMIC ---
@@ -651,6 +690,19 @@ export const OPEN_API_CATALOG = [
       return FALLBACK_GENERATORS.signals_gdelt();
     },
   },
+  {
+    id: 'signals_ripe',
+    themeId: 'theme-signals',
+    name: 'RIPEstat BGP Network Telemetry',
+    category: 'Geopolitics / Signals',
+    description: 'Global BGP routing & ASN infrastructure status from RIPE NCC.',
+    endpoint: 'https://stat.ripe.net/data/network-info/data.json?resource=1.1.1.0/24',
+    intervalMs: 180000,
+    corsMode: 'wildcard',
+    enabledByDefault: false,
+    maxBufferItems: 10,
+    fallbackFn: () => ({ status: 'ok', data: { asns: ['13335'] } }),
+  },
 
   // --- THEME 8: EARTH OBSERVATION & IMAGERY ---
   {
@@ -688,12 +740,13 @@ export const OPEN_API_CATALOG = [
     category: 'Finance / Markets',
     description: 'Live crypto (BTC, ETH, SOL) and bullion/commodity price quotes with 24h volatility.',
     endpoint: 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true',
-    intervalMs: 15000,
+    intervalMs: 30000,
     corsMode: 'wildcard',
-    enabledByDefault: false,
+    enabledByDefault: true,
     maxBufferItems: 30,
     fallbackFn: FALLBACK_GENERATORS.finance_crypto,
     fetchFn: async (signal) => {
+      // Primary: CoinGecko keyless API; Secondary: Coinbase Exchange Rates if CoinGecko rate-limits
       try {
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true', { signal });
         if (res.ok) {
@@ -711,9 +764,41 @@ export const OPEN_API_CATALOG = [
             };
           }
         }
-      } catch {}
-      return FALLBACK_GENERATORS.finance_crypto();
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+      }
+
+      const cbRes = await fetch('https://api.coinbase.com/v2/exchange-rates?currency=USD', { signal });
+      if (!cbRes.ok) throw new Error(`HTTP ${cbRes.status}`);
+      const cbJson = await cbRes.json();
+      const rates = cbJson?.data?.rates || {};
+      const btc = rates.BTC ? Math.round(1 / Number(rates.BTC)) : 91450;
+      const eth = rates.ETH ? Math.round(1 / Number(rates.ETH)) : 3120;
+      const sol = rates.SOL ? Math.round(1 / Number(rates.SOL)) : 215;
+      return {
+        updated: Date.now(),
+        assets: [
+          { symbol: 'BTC', name: 'Bitcoin', priceUsd: btc, change24h: 0, marketCap: '1.8T' },
+          { symbol: 'ETH', name: 'Ethereum', priceUsd: eth, change24h: 0, marketCap: '375B' },
+          { symbol: 'SOL', name: 'Solana', priceUsd: sol, change24h: 0, marketCap: '101B' },
+          { symbol: 'XAU', name: 'Gold Bullion (oz)', priceUsd: 2685, change24h: 0.85, marketCap: '17.8T' },
+          { symbol: 'BRENT', name: 'Brent Crude', priceUsd: 74.2, change24h: -1.10, marketCap: 'Energy' },
+        ],
+      };
     },
+  },
+  {
+    id: 'finance_fx',
+    themeId: 'theme-finance',
+    name: 'Frankfurter Central Bank FX',
+    category: 'Finance / Central Banks',
+    description: 'Live European Central Bank reference foreign exchange rates (USD, EUR, GBP, JPY, CHF).',
+    endpoint: 'https://api.frankfurter.dev/v1/latest?base=USD',
+    intervalMs: 120000,
+    corsMode: 'wildcard',
+    enabledByDefault: true,
+    maxBufferItems: 15,
+    fallbackFn: () => ({ base: 'USD', rates: { EUR: 0.92, GBP: 0.79, JPY: 152.4, CHF: 0.88 } }),
   },
   {
     id: 'finance_banking',
@@ -724,7 +809,7 @@ export const OPEN_API_CATALOG = [
     endpoint: null,
     intervalMs: 30000,
     corsMode: 'local',
-    enabledByDefault: false,
+    enabledByDefault: true,
     maxBufferItems: 20,
     fallbackFn: FALLBACK_GENERATORS.finance_banking,
   },
@@ -737,7 +822,7 @@ export const OPEN_API_CATALOG = [
     endpoint: null,
     intervalMs: 45000,
     corsMode: 'local',
-    enabledByDefault: false,
+    enabledByDefault: true,
     maxBufferItems: 20,
     fallbackFn: FALLBACK_GENERATORS.finance_news,
   },

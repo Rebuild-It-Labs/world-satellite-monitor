@@ -4,11 +4,12 @@ import DetailsPanel from './components/DetailsPanel.jsx';
 import PortDetailsPanel from './components/PortDetailsPanel.jsx';
 import VesselDetailsPanel from './components/VesselDetailsPanel.jsx';
 import MaritimeSidePanel from './components/MaritimeSidePanel.jsx';
+import FeedDetailsPanel from './components/FeedDetailsPanel.jsx';
+import PublicFeedsLoadingBar from './components/ui/PublicFeedsLoadingBar.jsx';
 import TelemetryOverlay from './components/TelemetryOverlay.jsx';
 import BootScreen from './components/BootScreen.jsx';
 import ScreenFX from './components/ui/ScreenFX.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import SatelliteTrackerCard from './components/panel/SatelliteTrackerCard.jsx';
 import ThemeSwitcher from './components/ThemeSwitcher.jsx';
 import ThemeParticles from './components/ThemeParticles.jsx';
 import ThemeSplashModal from './components/ThemeSplashModal.jsx';
@@ -16,20 +17,22 @@ import { useTheme } from './context/ThemeContext.jsx';
 import { useMonitoringTheme } from './monitoring/MonitoringThemeContext.jsx';
 import { useMonitoringData } from './hooks/useMonitoringData.js';
 import { useMediaQuery } from './hooks/useMediaQuery.js';
-import ResourceControlsDrawer from './components/ui/ResourceControlsDrawer.jsx';
 
-// Lazy-loaded on-demand modal to keep initial website load lightweight
+// Lazy-loaded on-demand drawers & modals to keep initial bundle lightweight
 const DocumentationHubModal = lazy(() => import('./components/DocumentationHubModal.jsx'));
+const ResourceControlsDrawer = lazy(() => import('./components/ui/ResourceControlsDrawer.jsx'));
+const SatelliteTrackerCard = lazy(() => import('./components/panel/SatelliteTrackerCard.jsx'));
 
 const MIN_BOOT_MS = 1500;
 
 export default function App() {
   const { currentTheme, splashVisible, setSplashVisible } = useTheme();
-  const { activeTheme, setActiveTheme, isResourceActive, resourceData } = useMonitoringTheme();
+  const { activeTheme, setActiveTheme, isResourceActive, resourceStates, resourceData, resourceMeta, feedLoadState, skipFeedLoading } = useMonitoringTheme();
   const { status, data, error } = useMonitoringData();
   const [selectedId, setSelectedId] = useState(null);
   const [selectedVessel, setSelectedVessel] = useState(null);
   const [selectedLandpoint, setSelectedLandpoint] = useState(null);
+  const [selectedFeedItem, setSelectedFeedItem] = useState(null);
   const [maritimePanelOpen, setMaritimePanelOpen] = useState(false);
   const [resourceDrawerOpen, setResourceDrawerOpen] = useState(false);
   const [docsOpen, setDocsOpen] = useState(false);
@@ -41,20 +44,19 @@ export default function App() {
   // Synchronize visual theme switches to tailored monitoring domain defaults
   useEffect(() => {
     if (!currentTheme?.id) return;
-    if (currentTheme.id === 'money-heist') {
-      setActiveTheme('theme-finance');
-    } else if (currentTheme.id === 'dr-doom') {
-      setActiveTheme('theme-hazards');
-    } else if (currentTheme.id === 'spider-man') {
-      setActiveTheme('theme-signals');
-    } else if (currentTheme.id === 'harry-potter') {
-      setActiveTheme('theme-space');
-    } else if (currentTheme.id === 'beauty-beast') {
-      setActiveTheme('theme-earthobs');
-    } else if (currentTheme.id === 'mission-control') {
-      setActiveTheme('all-source-composite');
+    const themeMap = {
+      'money-heist': 'theme-finance',
+      'dr-doom': 'theme-hazards',
+      'spider-man': 'theme-signals',
+      'harry-potter': 'theme-space',
+      'beauty-beast': 'theme-earthobs',
+      'mission-control': 'all-source-composite',
+    };
+    const targetMonitoringTheme = themeMap[currentTheme.id];
+    if (targetMonitoringTheme && activeTheme?.id !== targetMonitoringTheme) {
+      setActiveTheme(targetMonitoringTheme);
     }
-  }, [currentTheme.id, setActiveTheme]);
+  }, [currentTheme?.id, setActiveTheme]);
 
   // Low data mode optimization (persisted)
   const [lowDataMode, setLowDataMode] = useState(() => {
@@ -102,6 +104,7 @@ export default function App() {
     setSelectedId(id);
     setSelectedVessel(null);
     setSelectedLandpoint(null);
+    setSelectedFeedItem(null);
     setMaritimePanelOpen(false);
     setFocusTargetOverride(null);
   }, []);
@@ -110,6 +113,7 @@ export default function App() {
     setSelectedVessel(vsl);
     setSelectedId(null);
     setSelectedLandpoint(null);
+    setSelectedFeedItem(null);
     setMaritimePanelOpen(false);
   }, []);
 
@@ -117,6 +121,15 @@ export default function App() {
     setSelectedLandpoint(lp);
     setSelectedId(null);
     setSelectedVessel(null);
+    setSelectedFeedItem(null);
+    setMaritimePanelOpen(false);
+  }, []);
+
+  const handleSelectFeedItem = useCallback((item) => {
+    setSelectedFeedItem(item);
+    setSelectedId(null);
+    setSelectedVessel(null);
+    setSelectedLandpoint(null);
     setMaritimePanelOpen(false);
   }, []);
 
@@ -126,10 +139,12 @@ export default function App() {
       setSelectedId(null);
       setSelectedVessel(null);
       setSelectedLandpoint(null);
+      setSelectedFeedItem(null);
     } else {
       setSelectedId((prev) => prev || data?.locations?.[0]?.id || null);
       setSelectedVessel(null);
       setSelectedLandpoint(null);
+      setSelectedFeedItem(null);
       setMaritimePanelOpen(false);
     }
   }, [data]);
@@ -144,6 +159,7 @@ export default function App() {
     setSelectedId(null);
     setSelectedVessel(null);
     setSelectedLandpoint(null);
+    setSelectedFeedItem(null);
     setMaritimePanelOpen(false);
     setFocusTargetOverride({
       id: `sat-focus-${sat.id}-${Date.now()}`,
@@ -174,6 +190,7 @@ export default function App() {
         setSelectedId(null);
         setSelectedVessel(null);
         setSelectedLandpoint(null);
+        setSelectedFeedItem(null);
         setMaritimePanelOpen(false);
         handleCloseSatelliteTracker();
       }
@@ -187,11 +204,15 @@ export default function App() {
     [data, selectedId]
   );
 
-  const hasAnySidePanel = Boolean(selectedId || selectedVessel || selectedLandpoint || maritimePanelOpen);
+  const hasAnySidePanel = Boolean(selectedId || selectedVessel || selectedLandpoint || selectedFeedItem || maritimePanelOpen);
   const booting = !(stages.data && stages.geo && stages.texture && bootDelayDone) && status !== 'error';
+  const feedsReady = feedLoadState?.feedsReady ?? true;
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-black font-body text-white">
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#09090b] font-body text-zinc-100">
+      {/* Subtle Top-Center Holographic Ambient Glow */}
+      <div className="ambient-glow pointer-events-none fixed inset-0 z-0" />
+
       {/* Dynamic Themed Ambient Particles (Candles, Energy, Webs, Petals, Banknotes) */}
       <ThemeParticles isMobile={isMobile} />
 
@@ -225,26 +246,27 @@ export default function App() {
               onSelect={select}
               selectedSatelliteId={selectedSatelliteId}
               onSelectSatellite={handleSelectSatellite}
-              showOrbits={showOrbits && isResourceActive('space_orbits')}
+              showOrbits={showOrbits && (resourceStates?.space_orbits ?? true)}
               showMaritime={isResourceActive('maritime_ais') || isResourceActive('maritime_chokepoints')}
               showRoutes={showRoutes && (isResourceActive('maritime_ais') || isResourceActive('maritime_chokepoints'))}
               showPorts={showPorts && isResourceActive('maritime_chokepoints')}
               showShips={showShips && isResourceActive('maritime_ais')}
               isLiveAis={isLiveAis}
-              showIss={isResourceActive('space_iss')}
+              showIss={feedsReady && isResourceActive('space_iss')}
               issData={resourceData?.space_iss}
-              showAviation={isResourceActive('aviation_flights') || isResourceActive('aviation_military')}
+              showAviation={feedsReady && (isResourceActive('aviation_flights') || isResourceActive('aviation_military'))}
               flightsData={resourceData?.aviation_flights}
-              showSeismic={isResourceActive('seismic_usgs') || isResourceActive('seismic_emsc')}
+              showSeismic={feedsReady && (isResourceActive('seismic_usgs') || isResourceActive('seismic_emsc'))}
               seismicData={resourceData?.seismic_usgs}
               emscData={resourceData?.seismic_emsc}
-              showHazards={isResourceActive('hazards_eonet')}
+              showHazards={feedsReady && isResourceActive('hazards_eonet')}
               hazardsData={resourceData?.hazards_eonet}
-              showBanking={isResourceActive('finance_banking') || activeTheme?.id === 'theme-finance'}
+              showBanking={feedsReady && (isResourceActive('finance_banking') || activeTheme?.id === 'theme-finance')}
               bankingData={resourceData?.finance_banking}
               lowDataMode={lowDataMode}
               onSelectVessel={handleSelectVessel}
               onSelectLandpoint={handleSelectLandpoint}
+              onSelectFeedItem={handleSelectFeedItem}
               focusTargetOverride={focusTargetOverride}
               panelInset={{ x: isMobile ? 0 : hasAnySidePanel ? 460 : 0, y: 0 }}
               recenterToken={recenterToken}
@@ -314,7 +336,15 @@ export default function App() {
             isLiveAis={isLiveAis}
           />
 
-          {/* 4. Maritime Transit Fleet Overview Drawer */}
+          {/* 4. Public API Feed Item Details Side View Panel */}
+          <FeedDetailsPanel
+            item={selectedFeedItem}
+            resourceMeta={resourceMeta}
+            onClose={() => setSelectedFeedItem(null)}
+            isMobile={isMobile}
+          />
+
+          {/* 5. Maritime Transit Fleet Overview Drawer */}
           <MaritimeSidePanel
             isOpen={maritimePanelOpen}
             onClose={() => setMaritimePanelOpen(false)}
@@ -339,23 +369,33 @@ export default function App() {
 
           {/* Satellite Tracker Floating HUD Card */}
           {satelliteTrackerOpen && (
-            <SatelliteTrackerCard
-              selectedSatelliteId={selectedSatelliteId || 'sentinel-2a'}
-              onSelectSatellite={handleSelectSatellite}
-              showOrbits={showOrbits}
-              onToggleOrbits={() => setShowOrbits((s) => !s)}
-              onFocusSatellite={handleFocusSatellite}
-              onClose={handleCloseSatelliteTracker}
-              isMobile={isMobile}
-            />
+            <Suspense fallback={null}>
+              <SatelliteTrackerCard
+                selectedSatelliteId={selectedSatelliteId || 'sentinel-2a'}
+                onSelectSatellite={handleSelectSatellite}
+                showOrbits={showOrbits}
+                onToggleOrbits={() => setShowOrbits((s) => !s)}
+                onFocusSatellite={handleFocusSatellite}
+                onClose={handleCloseSatelliteTracker}
+                isMobile={isMobile}
+              />
+            </Suspense>
           )}
 
           {/* Monitoring Feeds & Thematic Load-Balancing Controls Drawer */}
-          <ResourceControlsDrawer
-            isOpen={resourceDrawerOpen}
-            onClose={() => setResourceDrawerOpen(false)}
-          />
+          {resourceDrawerOpen && (
+            <Suspense fallback={null}>
+              <ResourceControlsDrawer
+                isOpen={resourceDrawerOpen}
+                onClose={() => setResourceDrawerOpen(false)}
+              />
+            </Suspense>
+          )}
         </>
+      )}
+
+      {!booting && (
+        <PublicFeedsLoadingBar feedLoadState={feedLoadState} onSkip={skipFeedLoading} />
       )}
 
       <BootScreen visible={booting} stages={stages} />

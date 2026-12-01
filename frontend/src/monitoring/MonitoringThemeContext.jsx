@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { MONITORING_THEMES, DEFAULT_MONITORING_THEME_ID, getMonitoringTheme } from './monitoringThemes.config.js';
 import { OPEN_API_CATALOG } from './openApiCatalog.js';
 import { globalResourceManager } from '../lib/resourceManager.js';
@@ -33,18 +33,16 @@ export function MonitoringThemeProvider({ children }) {
     return initial;
   });
 
-  // 4. Live data store: Record<resourceId, any>
-  const [resourceData, setResourceData] = useState(() => {
-    const initial = {};
-    for (const res of OPEN_API_CATALOG) {
-      if (typeof res.fallbackFn === 'function') {
-        try {
-          initial[res.id] = res.fallbackFn();
-        } catch {}
-      }
-    }
-    return initial;
-  });
+  // 4. Live data store: Record<resourceId, any> (populated only as feeds settle)
+  const [resourceData, setResourceData] = useState({});
+  const [resourceMeta, setResourceMeta] = useState({});
+  const [resourceStatus, setResourceStatus] = useState({});
+  const [loadingSkipped, setLoadingSkipped] = useState(false);
+
+  const resourceStatesRef = useRef(resourceStates);
+  resourceStatesRef.current = resourceStates;
+  const themeStatesRef = useRef(themeStates);
+  themeStatesRef.current = themeStates;
 
   // 5. Initialize and register all catalog resources in globalResourceManager
   useEffect(() => {
@@ -57,6 +55,8 @@ export function MonitoringThemeProvider({ children }) {
         type: (res.fetchFn || res.endpoint) ? 'HTTP_POLL' : 'STATIC_MODEL',
         endpoint: res.endpoint,
         intervalMs: res.intervalMs,
+        retryTimeoutsMs: res.retryTimeoutsMs || [6000, 12000, 18000],
+        retryCooldownMs: res.retryCooldownMs ?? 10000,
         maxBufferItems: res.maxBufferItems,
         enabledByDefault: res.enabledByDefault,
         fetchFn: res.fetchFn,
@@ -68,6 +68,22 @@ export function MonitoringThemeProvider({ children }) {
         setResourceData((prev) => ({
           ...prev,
           [res.id]: latest?.data || items[0]?.data || null,
+        }));
+        setResourceMeta((prev) => ({
+          ...prev,
+          [res.id]: {
+            settled: true,
+            isFallback: Boolean(latest?.isFallback),
+            latencyMs: latest?.latencyMs ?? null,
+            updatedAt: latest?.timestamp ?? Date.now(),
+          },
+        }));
+      });
+
+      stream.subscribeStatus((statusSnap) => {
+        setResourceStatus((prev) => ({
+          ...prev,
+          [res.id]: statusSnap,
         }));
       });
     }
@@ -101,20 +117,21 @@ export function MonitoringThemeProvider({ children }) {
       localStorage.setItem('WSM_ACTIVE_MONITORING_THEME', targetTheme.id);
     } catch {}
 
-    // If Default Theme (All-Source Composite), enable all resources
+    // If Default Theme (All-Source Composite), enable all active resources
     if (targetTheme.id === DEFAULT_MONITORING_THEME_ID) {
       setThemeStates(() => {
         const next = {};
         for (const t of MONITORING_THEMES) next[t.id] = true;
         return next;
       });
+      const curRes = resourceStatesRef.current;
       for (const res of OPEN_API_CATALOG) {
-        if (resourceStates[res.id]) {
+        if (curRes[res.id]) {
           globalResourceManager.toggleResource(res.id, true);
         }
       }
     } else {
-      // For domain themes, focus and enable ONLY resources belonging to this theme
+      // For domain themes, focus and enable resources belonging to this theme
       setThemeStates(() => {
         const next = {};
         for (const t of MONITORING_THEMES) {
@@ -122,13 +139,23 @@ export function MonitoringThemeProvider({ children }) {
         }
         return next;
       });
+      setResourceStates((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const res of OPEN_API_CATALOG) {
+          if (targetTheme.resourceIds.includes(res.id) && !next[res.id]) {
+            next[res.id] = true;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
       for (const res of OPEN_API_CATALOG) {
         const isBelong = targetTheme.resourceIds.includes(res.id);
-        const shouldEnable = isBelong && (resourceStates[res.id] ?? true);
-        globalResourceManager.toggleResource(res.id, shouldEnable);
+        globalResourceManager.toggleResource(res.id, isBelong);
       }
     }
-  }, [resourceStates]);
+  }, []);
 
   // Master toggle for a theme
   const toggleTheme = useCallback((themeId, enabled) => {
@@ -190,6 +217,42 @@ export function MonitoringThemeProvider({ children }) {
     return themeStates[themeId] ?? true;
   }, [themeStates]);
 
+  const skipFeedLoading = useCallback(() => {
+    setLoadingSkipped(true);
+  }, []);
+
+  const feedLoadState = useMemo(() => {
+    const enabledResources = OPEN_API_CATALOG.filter(
+      (res) => (resourceStates[res.id] ?? false) && (themeStates[res.themeId] ?? true)
+    );
+    const total = enabledResources.length;
+    const pending = enabledResources.filter((res) => !resourceMeta[res.id]?.settled);
+    const completed = total - pending.length;
+    const pct = total === 0 ? 100 : Math.min(100, Math.round((completed / total) * 100));
+    const feedsReady = total === 0 || completed >= total || loadingSkipped;
+
+    const pendingDetails = pending.map((r) => {
+      const st = resourceStatus[r.id];
+      return {
+        id: r.id,
+        name: r.name,
+        attemptCount: st?.attemptCount || 1,
+        maxAttempts: st?.maxAttempts || 3,
+        retryStatus: st?.retryStatus || 'fetching',
+      };
+    });
+
+    return {
+      total,
+      completed,
+      pct,
+      pendingNames: pending.map((r) => r.name),
+      pendingDetails,
+      skipped: loadingSkipped,
+      feedsReady,
+    };
+  }, [resourceStates, themeStates, resourceMeta, resourceStatus, loadingSkipped]);
+
   const value = useMemo(() => ({
     activeThemeId,
     activeTheme: getMonitoringTheme(activeThemeId),
@@ -198,6 +261,9 @@ export function MonitoringThemeProvider({ children }) {
     themeStates,
     resourceStates,
     resourceData,
+    resourceMeta,
+    feedLoadState,
+    skipFeedLoading,
     setActiveTheme,
     toggleTheme,
     toggleResource,
@@ -209,6 +275,9 @@ export function MonitoringThemeProvider({ children }) {
     themeStates,
     resourceStates,
     resourceData,
+    resourceMeta,
+    feedLoadState,
+    skipFeedLoading,
     setActiveTheme,
     toggleTheme,
     toggleResource,

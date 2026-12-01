@@ -6,6 +6,9 @@
   --radius: 8px;
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
   --globe-graticule: rgba(255, 255, 255, 0.15);
+  --color-primary: #00ff88;
+  --color-secondary: #00d8ff;
+  --color-glow: rgba(0, 255, 136, 0.18);
 }
 
 /* ---------------------------------------------------------------------

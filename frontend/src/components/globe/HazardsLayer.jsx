@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { isSurfacePointVisible } from '../../lib/occlusion.js';
+import FeedIcon from '../ui/FeedIcon.jsx';
 
 // Determine cyclone stage and wind speed from event details
 function getCycloneStage(title = '', id = '') {
@@ -24,11 +25,53 @@ function getCycloneStage(title = '', id = '') {
   };
 }
 
+function buildHazardSelection(event, { title, categoryId, iconName, color, lat, lng, stormInfo = null }) {
+  const eventId = event.id || '';
+  const eonetWebUrl = event.properties?.link || (eventId && !eventId.startsWith('sim_')
+    ? `https://eonet.gsfc.nasa.gov/api/v3/events/${encodeURIComponent(eventId)}`
+    : 'https://eonet.gsfc.nasa.gov/');
+  const zoomEarthUrl = `https://zoom.earth/#view=${lat.toFixed(2)},${lng.toFixed(2)},6z`;
+
+  const metrics = [
+    { label: 'CATEGORY', value: categoryId.toUpperCase() },
+    { label: 'EVENT ID', value: eventId || 'EONET-LIVE' },
+  ];
+  if (stormInfo) {
+    metrics.push(
+      { label: 'INTENSITY', value: stormInfo.stage, highlight: true },
+      { label: 'SUSTAINED WIND', value: `${stormInfo.knots} kts` }
+    );
+  }
+  if (event.properties?.date) {
+    metrics.push({ label: 'REPORTED', value: new Date(event.properties.date).toUTCString().slice(0, 22) });
+  }
+
+  return {
+    kind: 'hazard',
+    id: eventId || `${lat}-${lng}`,
+    resourceId: 'hazards_eonet',
+    title,
+    subtitle: stormInfo ? `Tropical Cyclone • ${stormInfo.stage}` : `NASA EONET • ${categoryId.toUpperCase()}`,
+    icon: iconName,
+    color,
+    badge: stormInfo ? stormInfo.stage : categoryId.toUpperCase(),
+    lat,
+    lng,
+    metrics,
+    description: event.properties?.description || 'Active natural hazard tracked via NASA Earth Observatory Natural Event Tracker (EONET).',
+    links: [
+      { label: 'NASA EONET Event Feed', url: eonetWebUrl, description: 'Official NASA EONET event metadata & source links' },
+      { label: 'Zoom Earth Live Satellite', url: zoomEarthUrl, description: 'Inspect real-time weather & infrared imagery at coordinates' },
+      { label: 'ReliefWeb Disasters', url: `https://reliefweb.int/disasters?search=${encodeURIComponent(title)}`, description: 'Humanitarian & situation reports' },
+    ],
+  };
+}
+
 /**
  * Cyclone 3D Spiral Glyph
  * Renders rotating spiral rings that emulate meteorological satellite radar eye-wall imagery
  */
-function CycloneMarker({ event, hovered, onHover }) {
+function CycloneMarker({ event, hovered, onHover, onSelect, markerKey }) {
   const groupRef = useRef();
   const spiralRef = useRef();
   const isVisRef = useRef(true);
@@ -58,6 +101,19 @@ function CycloneMarker({ event, hovered, onHover }) {
   // Extract clean storm name
   const cleanName = title.replace(/tropical cyclone/i, '').replace(/severe storm/i, '').replace(/cat(?:egory)?\s*[1-5]/i, '').trim() || 'Active System';
 
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    onSelect?.(buildHazardSelection(event, {
+      title,
+      categoryId: 'severeStorms',
+      iconName: 'wind',
+      color: stormInfo.color,
+      lat,
+      lng,
+      stormInfo,
+    }));
+  };
+
   return (
     <group
       ref={groupRef}
@@ -65,9 +121,10 @@ function CycloneMarker({ event, hovered, onHover }) {
       quaternion={quat}
       onPointerOver={(e) => {
         e.stopPropagation();
-        onHover?.(event);
+        onHover?.(markerKey);
       }}
       onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
     >
       {/* Invisible hit sphere */}
       <mesh visible={false}>
@@ -93,32 +150,22 @@ function CycloneMarker({ event, hovered, onHover }) {
         <meshBasicMaterial color="#ffffff" depthWrite={false} />
       </mesh>
 
-      {/* Floating Compact Stage Badge (Always readable, single line, no text stacks) */}
+      {/* Compact Bare Vector Symbol Only (No Circle, No Title) */}
       {isVisRef.current && (
-        <Html center distanceFactor={2.8} position={[0, 0.024, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          <div className="pointer-events-none select-none flex items-center gap-1 rounded-full border border-cyan-400/60 bg-black/85 px-1.5 py-0.5 font-mono text-[8px] font-bold text-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.4)] backdrop-blur-md whitespace-nowrap">
-            <span className="text-[9px]">🌀</span>
-            <span style={{ color: stormInfo.color }}>{stormInfo.stage}</span>
-            <span className="text-white/60">({stormInfo.knots}kt)</span>
-          </div>
-        </Html>
-      )}
-
-      {/* Detailed Tooltip on Hover */}
-      {hovered && isVisRef.current && (
-        <Html center distanceFactor={2.5} position={[0, 0.046, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-cyan-400 bg-black/95 px-2 py-1 font-mono text-[9px] text-cyan-200 shadow-xl backdrop-blur-md">
-            <div className="font-bold text-white flex items-center gap-1.5">
-              <span>🌀</span>
-              <span>CYCLONE {cleanName.toUpperCase()}</span>
-            </div>
-            <div className="text-cyan-300 mt-0.5">
-              Intensity: <span className="font-bold" style={{ color: stormInfo.color }}>{stormInfo.stage}</span> • Sustained Winds: {stormInfo.knots} kts
-            </div>
-            <div className="text-white/50 text-[8px]">
-              Pos: {lat.toFixed(1)}°, {lng.toFixed(1)}° • Eye Wall Active
-            </div>
-          </div>
+        <Html center distanceFactor={2.8} position={[0, 0.016, 0]} style={{ pointerEvents: 'auto', userSelect: 'none' }}>
+          <button
+            type="button"
+            onClick={handleSelect}
+            onPointerEnter={() => onHover?.(markerKey)}
+            onPointerLeave={() => onHover?.(null)}
+            aria-label="Inspect cyclone hazard"
+            className={`flex items-center justify-center bg-transparent transition-transform ${
+              hovered ? 'scale-125' : 'hover:scale-110'
+            }`}
+            style={{ color: stormInfo.color, filter: 'drop-shadow(0 0 3px rgba(0,0,0,0.95))' }}
+          >
+            <FeedIcon name="wind" className="h-2.5 w-2.5" />
+          </button>
         </Html>
       )}
     </group>
@@ -128,7 +175,7 @@ function CycloneMarker({ event, hovered, onHover }) {
 /**
  * Standard Geological / Environmental Hazard Marker (Wildfires, Volcanoes)
  */
-function GenericHazardMarker({ event, hovered, onHover }) {
+function GenericHazardMarker({ event, hovered, onHover, onSelect, markerKey }) {
   const meshRef = useRef();
   const isVisRef = useRef(true);
 
@@ -140,7 +187,7 @@ function GenericHazardMarker({ event, hovered, onHover }) {
 
   const isFire = categoryId === 'wildfires';
   const isVolcano = categoryId === 'volcanoes';
-  const icon = isFire ? '🔥' : isVolcano ? '🌋' : '⚠️';
+  const iconName = isFire ? 'flame' : isVolcano ? 'mountain' : 'alert';
   const color = isFire ? '#f97316' : isVolcano ? '#dc2626' : '#eab308';
 
   const pos = useMemo(() => latLngToVec3(lat, lng, 1.0028), [lat, lng]);
@@ -154,6 +201,18 @@ function GenericHazardMarker({ event, hovered, onHover }) {
     }
   });
 
+  const handleSelect = (e) => {
+    e.stopPropagation();
+    onSelect?.(buildHazardSelection(event, {
+      title,
+      categoryId,
+      iconName,
+      color,
+      lat,
+      lng,
+    }));
+  };
+
   return (
     <group
       ref={meshRef}
@@ -161,9 +220,10 @@ function GenericHazardMarker({ event, hovered, onHover }) {
       quaternion={quat}
       onPointerOver={(e) => {
         e.stopPropagation();
-        onHover?.(event);
+        onHover?.(markerKey);
       }}
       onPointerOut={() => onHover?.(null)}
+      onClick={handleSelect}
     >
       <mesh visible={false}>
         <sphereGeometry args={[0.035, 8, 8]} />
@@ -180,19 +240,35 @@ function GenericHazardMarker({ event, hovered, onHover }) {
         <meshBasicMaterial color="#ffffff" depthWrite={false} />
       </mesh>
 
-      {hovered && isVisRef.current && (
-        <Html center distanceFactor={2.5} position={[0, 0.024, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-orange-500/60 bg-black/90 px-1.5 py-0.5 font-mono text-[8px] text-orange-200 shadow-md backdrop-blur-sm">
-            <span className="font-bold text-white">{icon} {categoryId.toUpperCase()}:</span> {title}
-          </div>
+      {/* Compact Bare Vector Symbol Only (No Circle, No Title) */}
+      {isVisRef.current && (
+        <Html center distanceFactor={2.8} position={[0, 0.014, 0]} style={{ pointerEvents: 'auto', userSelect: 'none' }}>
+          <button
+            type="button"
+            onClick={handleSelect}
+            onPointerEnter={() => onHover?.(markerKey)}
+            onPointerLeave={() => onHover?.(null)}
+            aria-label="Inspect hazard"
+            className={`flex items-center justify-center bg-transparent transition-transform ${
+              hovered ? 'scale-125' : 'hover:scale-110'
+            }`}
+            style={{ color, filter: 'drop-shadow(0 0 3px rgba(0,0,0,0.95))' }}
+          >
+            <FeedIcon name={iconName} className="h-2.5 w-2.5" />
+          </button>
         </Html>
       )}
     </group>
   );
 }
 
-export default function HazardsLayer({ eonetData, visible = true }) {
-  const [hoveredHazard, setHoveredHazard] = useState(null);
+export default function HazardsLayer({ eonetData, visible = true, onSelect, onHoverChange }) {
+  const [hoveredKey, setHoveredKey] = useState(null);
+
+  const handleHover = (key) => {
+    setHoveredKey(key);
+    onHoverChange?.(Boolean(key));
+  };
 
   const { cyclones, genericHazards } = useMemo(() => {
     const cyc = [];
@@ -217,24 +293,34 @@ export default function HazardsLayer({ eonetData, visible = true }) {
   return (
     <group>
       {/* Render Cyclone Markers with Stage Symbols & Eyewall Rotation */}
-      {cyclones.map((ev, i) => (
-        <CycloneMarker
-          key={ev.id || `cyclone-${i}`}
-          event={ev}
-          hovered={hoveredHazard?.id === ev.id}
-          onHover={setHoveredHazard}
-        />
-      ))}
+      {cyclones.map((ev, i) => {
+        const key = ev.id || `cyclone-${i}`;
+        return (
+          <CycloneMarker
+            key={key}
+            markerKey={key}
+            event={ev}
+            hovered={hoveredKey === key}
+            onHover={handleHover}
+            onSelect={onSelect}
+          />
+        );
+      })}
 
       {/* Render Generic Hazards (Wildfires, Volcanoes) */}
-      {genericHazards.map((ev, i) => (
-        <GenericHazardMarker
-          key={ev.id || `hazard-${i}`}
-          event={ev}
-          hovered={hoveredHazard?.id === ev.id}
-          onHover={setHoveredHazard}
-        />
-      ))}
+      {genericHazards.map((ev, i) => {
+        const key = ev.id || `hazard-${i}`;
+        return (
+          <GenericHazardMarker
+            key={key}
+            markerKey={key}
+            event={ev}
+            hovered={hoveredKey === key}
+            onHover={handleHover}
+            onSelect={onSelect}
+          />
+        );
+      })}
     </group>
   );
 }

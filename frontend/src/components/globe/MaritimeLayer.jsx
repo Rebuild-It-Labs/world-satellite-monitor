@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { latLngToVec3, surfaceQuaternion } from '../../lib/geo.js';
 import { MAJOR_SEA_ROUTES, MAJOR_LANDPOINTS, getLiveVesselPositions } from '../../lib/maritimeData.js';
 import { isSurfacePointVisible } from '../../lib/occlusion.js';
+import FeedIcon from '../ui/FeedIcon.jsx';
 
 const ROUTE_COLOR = '#0ea5e9';
 const CHOKE_COLOR = '#f59e0b';
@@ -139,14 +140,24 @@ function VesselMarker({ vsl, isHovered, onHover, onSelect }) {
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <mesh rotation={[0, 0, THREE.MathUtils.degToRad(-vsl.heading)]}>
-        <coneGeometry args={[0.006, 0.014, 3]} />
+        <coneGeometry args={[0.004, 0.01, 3]} />
         <meshBasicMaterial color={SHIP_COLOR} transparent opacity={isHovered ? 1.0 : 0.85} depthWrite={false} />
       </mesh>
-      {isHovered && visibleRef.current && (
-        <Html center distanceFactor={2.6} position={[0, 0.025, 0]} style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          <div className="pointer-events-none select-none whitespace-nowrap rounded border border-cyan-500/40 bg-black/80 px-1.5 py-0.5 font-mono text-[8px] text-cyan-300 shadow-md backdrop-blur-sm">
-            <span className="font-bold">{vsl.name}</span> • <span className="text-white/70">{vsl.speedKts} kts</span>
-          </div>
+      {visibleRef.current && (
+        <Html center distanceFactor={2.9} position={[0, 0.014, 0]} style={{ pointerEvents: 'auto', userSelect: 'none' }}>
+          <button
+            type="button"
+            onClick={handleSelect}
+            onPointerEnter={() => onHover?.(vsl)}
+            onPointerLeave={() => onHover?.(null)}
+            aria-label={`Inspect ${vsl.name}`}
+            className={`flex items-center justify-center bg-transparent text-sky-400 transition-transform ${
+              isHovered ? 'scale-125' : 'hover:scale-110'
+            }`}
+            style={{ filter: 'drop-shadow(0 0 3px rgba(0,0,0,0.95))' }}
+          >
+            <FeedIcon name="ship" className="h-2.5 w-2.5" />
+          </button>
         </Html>
       )}
     </group>
@@ -180,8 +191,8 @@ export default function MaritimeLayer({
   useFrame((state) => {
     if (!visible || !showShips || !isLiveAis) return;
     const now = state.clock.getElapsedTime();
-    // Throttle position updates to 10 fps to save CPU/battery
-    if (now - lastUpdateRef.current > 0.1) {
+    // Throttle position updates to 2 fps to keep React & <Html> portals lightweight
+    if (now - lastUpdateRef.current > 0.5) {
       lastUpdateRef.current = now;
       setFleet(getLiveVesselPositions(Date.now()));
     }

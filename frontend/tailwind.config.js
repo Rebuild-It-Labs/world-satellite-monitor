@@ -77,6 +77,10 @@ export default {
           '0%': { transform: 'scale(0.6)', opacity: '0.8' },
           '100%': { transform: 'scale(2.4)', opacity: '0' },
         },
+        'subtle-float': {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-2px)' },
+        },
         signal: { '0%, 100%': { transform: 'scaleY(0.25)' }, '50%': { transform: 'scaleY(1)' } },
         sweep: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
       },

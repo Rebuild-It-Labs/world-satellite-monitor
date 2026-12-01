@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getThemeAssetUrl } from "../themes/themes.config.js";
 import { themeAudio } from "../lib/themeAudio.js";
@@ -32,20 +32,22 @@ const THEME_LORE = {
 
 export default function ThemeSplashModal({ activeTheme, isVisible, onDone }) {
   const [show, setShow] = useState(isVisible);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
     if (isVisible && activeTheme) {
       setShow(true);
-      // Play custom audio file or synthesized procedural theme audio cue
+      // Play custom audio file or synthesized procedural theme audio cue once per splash
       themeAudio.playThemeCue(activeTheme.id, activeTheme.folder);
 
       const timer = setTimeout(() => {
         setShow(false);
-        onDone?.();
+        onDoneRef.current?.();
       }, 1600);
       return () => clearTimeout(timer);
     }
-  }, [isVisible, activeTheme, onDone]);
+  }, [isVisible, activeTheme?.id]);
 
   if (!show || !activeTheme) return null;
 
